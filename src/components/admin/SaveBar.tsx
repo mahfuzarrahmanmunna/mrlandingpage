@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/Button";
 
 export function SaveBar({
   saving,
+  uploading = false,
   message,
   label = "Save changes",
 }: {
   saving: boolean;
+  uploading?: boolean;
   message: { tone: "ok" | "error"; text: string } | null;
   label?: string;
 }) {
@@ -18,7 +20,7 @@ export function SaveBar({
           {message.text}
         </p>
       ) : null}
-      <Button type="submit" loading={saving} loadingLabel="Saving…">
+      <Button type="submit" loading={saving || uploading} loadingLabel={uploading ? "Uploading image…" : "Saving…"}>
         {label}
       </Button>
     </div>

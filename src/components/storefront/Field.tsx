@@ -1,4 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
+import { errorText } from "@/lib/site-text";
+import { useStorefront, useText } from "./StorefrontProvider";
 
 type Common = {
   label: string;
@@ -14,6 +16,7 @@ const inputCls = (error?: string) =>
   }`;
 
 function Meta({ name, error, hint }: { name: string; error?: string; hint?: ReactNode }) {
+  const { settings } = useStorefront();
   return (
     <>
       {error ? (
@@ -21,7 +24,7 @@ function Meta({ name, error, hint }: { name: string; error?: string; hint?: Reac
           <svg aria-hidden viewBox="0 0 16 16" className="mt-0.5 size-3.5 shrink-0" fill="currentColor">
             <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm.75 9.75h-1.5v-1.5h1.5v1.5Zm0-3h-1.5v-4h1.5v4Z" />
           </svg>
-          {error}
+          {errorText(settings.texts, error)}
         </p>
       ) : hint ? (
         <p id={`${name}-hint`} className="mt-1.5 text-[0.8rem] text-mist">
@@ -33,10 +36,11 @@ function Meta({ name, error, hint }: { name: string; error?: string; hint?: Reac
 }
 
 function Label({ htmlFor, label, optional }: { htmlFor: string; label: string; optional?: boolean }) {
+  const t = useText();
   return (
     <label htmlFor={htmlFor} className="mb-2 flex items-baseline justify-between text-[0.95rem] font-semibold text-graphite">
       <span>{label}</span>
-      {optional ? <span className="text-sm font-normal text-mist">ঐচ্ছিক</span> : null}
+      {optional ? <span className="text-sm font-normal text-mist">{t("formOptional")}</span> : null}
     </label>
   );
 }

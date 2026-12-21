@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { captureAttribution } from "@/lib/attribution";
 import { trackEvent } from "@/lib/analytics";
-import { fieldErrors, leadRequestSchema } from "@/lib/validation/order";
+import { errorText, TEXT_DEFAULTS } from "@/lib/site-text";
 import { TextArea, TextField } from "./Field";
 import { useStorefront } from "./StorefrontProvider";
 
+/** Loaded on first use of the form; see OrderForm. */
+const loadValidation = () => import("@/lib/validation/order");
+
 export function EnquiryForm() {
-  const { product, variant } = useStorefront();
+  const { product, settings, variant, t } = useStorefront();
   const [values, setValues] = useState({ name: "", phone: "", message: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -32,6 +35,13 @@ export function EnquiryForm() {
       company: (formRef.current?.elements.namedItem("mri_hp_check") as HTMLInputElement | null)?.value ?? "",
       elapsedMs: Date.now() - readyAt.current,
     };
+    const validation = await loadValidation().catch(() => null);
+    if (!validation) {
+      setMessage(TEXT_DEFAULTS.errLeadNetwork);
+      setState("error");
+      return;
+    }
+    const { fieldErrors, leadRequestSchema } = validation;
     const parsed = leadRequestSchema.safeParse(payload);
     if (!parsed.success) {
       const errs = fieldErrors(parsed.error);
@@ -53,10 +63,10 @@ export function EnquiryForm() {
         return;
       }
       if (data?.fields) setErrors(data.fields);
-      setMessage(data?.error ?? "আপনার বার্তা পাঠানো যায়নি।");
+      setMessage(data?.error ?? TEXT_DEFAULTS.errLeadFailed);
       setState("error");
     } catch {
-      setMessage("নেটওয়ার্ক সমস্যা — আবার চেষ্টা করুন।");
+      setMessage(TEXT_DEFAULTS.errLeadNetwork);
       setState("error");
     }
   }
@@ -68,8 +78,8 @@ export function EnquiryForm() {
           <Icon name="check" size={18} />
         </span>
         <div>
-          <p className="font-semibold text-ink">ধন্যবাদ — আমরা শীঘ্রই যোগাযোগ করব।</p>
-          <p className="mt-1 text-sm text-graphite">আপনার দেওয়া নম্বরে আমাদের টিম কল করবে।</p>
+          <p className="font-semibold text-ink">{t("enquirySentTitle")}</p>
+          {t("enquirySentText") ? <p className="mt-1 text-sm text-graphite">{t("enquirySentText")}</p> : null}
         </div>
       </div>
     );
@@ -81,16 +91,16 @@ export function EnquiryForm() {
   };
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form ref={formRef} onSubmit={onSubmit} onFocusCapture={() => void loadValidation().catch(() => {})} noValidate className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="নাম" name="name" autoComplete="name" value={values.name} onChange={set("name")} error={errors.name} maxLength={80} />
+        <TextField label={t("enquiryName")} name="name" autoComplete="name" value={values.name} onChange={set("name")} error={errors.name} maxLength={80} />
         <TextField
-          label="মোবাইল নম্বর"
+          label={t("enquiryPhone")}
           name="phone"
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          placeholder="যেমন: ০১৭১২৩৪৫৬৭৮"
+          placeholder={t("enquiryPhonePlaceholder")}
           value={values.phone}
           onChange={set("phone")}
           error={errors.phone}
@@ -98,7 +108,7 @@ export function EnquiryForm() {
         />
       </div>
       <TextArea
-        label="আপনার প্রশ্ন"
+        label={t("enquiryQuestion")}
         name="message"
         optional
         rows={3}
@@ -121,11 +131,11 @@ export function EnquiryForm() {
       </div>
       {state === "error" ? (
         <p role="alert" className="text-sm text-danger">
-          {message}
+          {errorText(settings.texts, message)}
         </p>
       ) : null}
-      <Button type="submit" variant="secondary" loading={state === "sending"} loadingLabel="পাঠানো হচ্ছে…">
-        কল ব্যাক চাই
+      <Button type="submit" variant="secondary" loading={state === "sending"} loadingLabel={t("enquirySending")}>
+        {t("enquirySubmit")}
       </Button>
     </form>
   );

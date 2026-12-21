@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Hind_Siliguri, Manrope } from "next/font/google";
-import { FloatingContactButtons } from "@/components/ui/FloatingContactButtons";
+import { siteUrl } from "@/lib/env";
 import "./globals.css";
 
 const body = Manrope({
@@ -13,8 +13,9 @@ const body = Manrope({
 // Bengali copy: Hind Siliguri is the familiar, highly legible Bangla face for BD readers.
 const bengali = Hind_Siliguri({
   variable: "--font-bengali",
-  subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+  // Latin characters come from Manrope, so only the Bengali files are preloaded.
+  subsets: ["bengali"],
+  weight: ["400", "600", "700"],
   display: "swap",
 });
 
@@ -24,15 +25,29 @@ const display = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["600", "700"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://mrimperial-eight.vercel.app"),
+  metadataBase: new URL(siteUrl()),
   title: { default: "এমআর ইম্পেরিয়াল", template: "%s" },
   applicationName: "এমআর ইম্পেরিয়াল",
   creator: "এমআর ইম্পেরিয়াল",
   publisher: "এমআর ইম্পেরিয়াল",
   formatDetection: { telephone: false },
+  // Google Search Console / Bing Webmaster verification (set the codes in env).
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
+  // Geo targeting: tells search and AI engines the store serves Bangladesh.
+  other: {
+    "geo.region": "BD",
+    "geo.placename": "Bangladesh",
+    "geo.position": "23.8103;90.4125",
+    ICBM: "23.8103, 90.4125",
+    "content-language": "bn-BD",
+  },
 };
 
 export const viewport: Viewport = {
@@ -47,7 +62,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="bn" data-scroll-behavior="smooth" className={`${body.variable} ${bengali.variable} ${display.variable} antialiased`}>
       <body className="min-h-dvh bg-ivory text-ink">
         {children}
-        <FloatingContactButtons />
       </body>
     </html>
   );

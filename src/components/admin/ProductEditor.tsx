@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ImageField, ImagesEditor } from "./ImageUpload";
 import { ListEditor } from "./ListEditor";
 import { SaveBar } from "./SaveBar";
 import { AdminField, Card, inputCls } from "./ui";
 import { useAdminRequest } from "./useAdminSave";
-import { SPEC_FIELDS, type Img, type ProductForm } from "./product-form";
+import { SPEC_FIELDS, type ProductForm } from "./product-form";
 
 const slugify = (s: string) =>
   s
@@ -14,41 +15,17 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
 
-function ImagesEditor({ items, onChange, max = 12 }: { items: Img[]; onChange: (v: Img[]) => void; max?: number }) {
-  return (
-    <ListEditor
-      items={items}
-      onChange={onChange}
-      max={max}
-      addLabel="Add image"
-      empty="No images yet. Upload photos to your image storage (e.g. Cloudinary/S3) and paste the https URL."
-      create={() => ({ url: "", alt: "", placeholder: false })}
-      render={(img, update) => (
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <AdminField label="Image URL">
-            <input className={inputCls} value={img.url} onChange={(e) => update({ url: e.target.value })} placeholder="https://res.cloudinary.com/…" />
-          </AdminField>
-          <AdminField label="Alt text (describe the image)">
-            <input className={inputCls} value={img.alt} onChange={(e) => update({ alt: e.target.value })} />
-          </AdminField>
-          <label className="flex min-h-10 items-center gap-2 text-xs text-graphite">
-            <input type="checkbox" checked={img.placeholder} onChange={(e) => update({ placeholder: e.target.checked })} />
-            Placeholder
-          </label>
-        </div>
-      )}
-    />
-  );
-}
-
 export function ProductEditor({ initial }: { initial: ProductForm }) {
   const [form, setForm] = useState<ProductForm>(initial);
   const { send, saving, errors, message } = useAdminRequest();
+  const [uploads, setUploads] = useState(0);
+  const onBusy = (delta: 1 | -1) => setUploads((n) => n + delta);
   const set = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const err = (k: string) => errors[k];
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (uploads) return;
     await send(
       "/api/admin/product",
       "PUT",
@@ -111,7 +88,7 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
       </Card>
 
       <Card title="Product images">
-        <ImagesEditor items={form.images} onChange={(v) => set("images", v)} />
+        <ImagesEditor items={form.images} onChange={(v) => set("images", v)} onBusy={onBusy} altBase={form.title} />
         {Object.entries(errors)
           .filter(([k]) => k.startsWith("images"))
           .map(([k, v]) => (
@@ -155,6 +132,7 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
           items={form.variants}
           onChange={(v) => set("variants", v)}
           max={24}
+          locked={uploads > 0}
           addLabel="Add variant"
           create={() => ({
             key: "",
@@ -216,7 +194,12 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
               <details className="rounded-[var(--radius-sm)] border border-rule-soft p-3">
                 <summary className="cursor-pointer text-sm text-graphite">Variant images ({v.images.length})</summary>
                 <div className="mt-3">
-                  <ImagesEditor items={v.images} onChange={(images) => update({ images })} />
+                  <ImagesEditor
+                    items={v.images}
+                    onChange={(images) => update({ images })}
+                    onBusy={onBusy}
+                    altBase={`${form.title} ${v.name}`}
+                  />
                 </div>
               </details>
             </div>
@@ -249,16 +232,20 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
           <AdminField label="SEO title" error={err("seo.title")}>
             <input className={inputCls} value={form.seo.title} onChange={(e) => set("seo", { ...form.seo, title: e.target.value })} />
           </AdminField>
-          <AdminField label="Open Graph image URL" error={err("seo.ogImage")}>
-            <input className={inputCls} value={form.seo.ogImage} onChange={(e) => set("seo", { ...form.seo, ogImage: e.target.value })} />
-          </AdminField>
+          <ImageField
+            label="Social share image (Open Graph)"
+            value={form.seo.ogImage}
+            onChange={(ogImage) => setForm((f) => ({ ...f, seo: { ...f.seo, ogImage } }))}
+            onBusy={onBusy}
+            error={err("seo.ogImage")}
+          />
           <AdminField label="Meta description" error={err("seo.description")} className="sm:col-span-2">
             <textarea rows={2} className={inputCls} value={form.seo.description} onChange={(e) => set("seo", { ...form.seo, description: e.target.value })} />
           </AdminField>
         </div>
       </Card>
 
-      <SaveBar saving={saving} message={message} label="Save product" />
+      <SaveBar saving={saving} uploading={uploads > 0} message={message} label="Save product" />
     </form>
   );
 }

@@ -3,6 +3,7 @@
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { analyticsItem, trackEcommerceEvent } from "@/lib/analytics";
 import { clampQuantity } from "@/lib/pricing";
+import { textFor, type TextFn } from "@/lib/site-text";
 import type { PublicProduct, PublicSettings, PublicVariant } from "@/lib/types";
 
 type Ctx = {
@@ -17,6 +18,8 @@ type Ctx = {
   unitPrice: number;
   compareAtPrice?: number;
   subtotal: number;
+  /** Page copy, with the owner's edits applied. */
+  t: TextFn;
   /** Images for the current variant, falling back to product images. */
   images: PublicProduct["images"];
   /** Server may report fresher stock (e.g. after a sold-out error). */
@@ -86,6 +89,7 @@ export function StorefrontProvider({
       unitPrice,
       compareAtPrice: variant.compareAtPrice,
       subtotal: unitPrice * quantity,
+      t: textFor(settings.texts),
       images: variant.images.length ? variant.images : product.images,
       applyStock,
     };
@@ -98,4 +102,8 @@ export function useStorefront() {
   const ctx = use(StorefrontContext);
   if (!ctx) throw new Error("useStorefront must be used within StorefrontProvider");
   return ctx;
+}
+
+export function useText() {
+  return useStorefront().t;
 }

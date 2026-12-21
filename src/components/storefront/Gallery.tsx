@@ -6,18 +6,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { bn } from "@/lib/format";
 import type { PublicVariant } from "@/lib/types";
-import { useStorefront } from "./StorefrontProvider";
+import { useStorefront, useText } from "./StorefrontProvider";
 
 const WatchViewer = dynamic(() => import("./WatchViewer"), {
   ssr: false,
-  loading: () => (
+  loading: () => <ViewerLoading />,
+});
+
+function ViewerLoading() {
+  const t = useText();
+  return (
     <div className="absolute inset-0 grid place-items-center">
       <span className="label text-mist" role="status">
-        ৩ডি ভিউ চালু হচ্ছে…
+        {t("gallery3dStarting")}
       </span>
     </div>
-  ),
-});
+  );
+}
 
 const isSvg = (url: string) => /\.svg($|\?)/i.test(url);
 
@@ -43,7 +48,7 @@ const thumbState = (active: boolean) =>
   active ? "ring-2 ring-ink ring-offset-2 ring-offset-ivory" : "opacity-70 ring-1 ring-rule hover:opacity-100";
 
 export function Gallery() {
-  const { product, settings, images: variantImages, variant, setVariantKey } = useStorefront();
+  const { product, settings, images: variantImages, variant, setVariantKey, t } = useStorefront();
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<Mode>("photo");
   const [failed3D, setFailed3D] = useState(false);
@@ -91,6 +96,22 @@ export function Gallery() {
     [count],
   );
 
+  // Only the visible slide loads at first, so nothing competes with it for bandwidth.
+  // Its neighbours follow once the page has loaded; visited slides stay mounted.
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    const start = () => setWarm(true);
+    if (document.readyState === "complete") {
+      const id = window.setTimeout(start, 0);
+      return () => window.clearTimeout(id);
+    }
+    window.addEventListener("load", start, { once: true });
+    return () => window.removeEventListener("load", start);
+  }, []);
+  const [mounted, setMounted] = useState<ReadonlySet<string>>(new Set());
+  const wanted = (warm ? [index, index + 1, index - 1] : [index]).flatMap((i) => images[(i + count) % count]?.url ?? []);
+  if (wanted.some((url) => !mounted.has(url))) setMounted(new Set([...mounted, ...wanted]));
+
   const autoplay = mode === "photo" && count > 1 && !reducedMotion && !stopped && !hovered && !focused;
   useEffect(() => {
     if (!autoplay) return;
@@ -107,15 +128,15 @@ export function Gallery() {
   }, []);
 
   if (!current) {
-    return <div className="aspect-square w-full bg-linen" aria-label="ছবি নেই" role="img" />;
+    return <div className="aspect-square w-full bg-linen" aria-label={t("a11yNoPhoto")} role="img" />;
   }
 
   return (
     <div
       className="relative"
       role="region"
-      aria-roledescription="ছবির স্লাইড"
-      aria-label={`${product.title} — ছবি`}
+      aria-roledescription={t("a11yPhotoSlider")}
+      aria-label={t("a11yPhotos", { product: product.title })}
       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={(e) => e.target.matches(":focus-visible") && setFocused(true)}
@@ -158,17 +179,19 @@ export function Gallery() {
               }`}
               aria-hidden={i !== index}
             >
-              <Image
-                src={img.url}
-                alt={img.alt}
-                fill
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                priority={i === 0}
-                loading={i === 0 ? undefined : "lazy"}
-                unoptimized={isSvg(img.url)}
-                className="object-cover"
-                draggable={false}
-              />
+              {mounted.has(img.url) ? (
+                <Image
+                  src={img.url}
+                  alt={img.alt}
+                  fill
+                  sizes="(min-width: 640px) 580px, 92vw"
+                  loading="eager"
+                  fetchPriority={i === 0 ? "high" : "low"}
+                  unoptimized={isSvg(img.url)}
+                  className="object-cover"
+                  draggable={false}
+                />
+              ) : null}
             </div>
           ))
         ) : mode === "video" && product.videoUrl ? (
@@ -183,7 +206,7 @@ export function Gallery() {
             poster={current.url}
           >
             <source src={product.videoUrl} type="video/mp4" />
-            আপনার ব্রাউজারে ভিডিও চলছে না।
+            {t("galleryVideoUnsupported")}
           </video>
         ) : (
           <WatchViewer
@@ -191,6 +214,8 @@ export function Gallery() {
             dialColor={variant.swatch}
             onFail={onFail}
             reducedMotion={reducedMotion}
+            label={t(product.modelUrl ? "a11yModel3d" : "a11yModelSample3d")}
+            loadingText={(percent) => t("gallery3dLoading", { percent })}
           />
         )}
 
@@ -206,7 +231,7 @@ export function Gallery() {
                 className="size-4 rounded-full ring-1 ring-black/10"
                 style={{ background: current.from.swatch ?? "var(--linen)" }}
               />
-              {current.from.name} — এই রঙটি নিন
+              {t("galleryTakeColour", { name: current.from.name })}
             </button>
           ) : (
             <span className="label absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-porcelain/90 py-1.5 pl-1.5 pr-3 text-[0.62rem] text-mist backdrop-blur">
@@ -215,18 +240,18 @@ export function Gallery() {
                 className="size-4 rounded-full ring-1 ring-black/10"
                 style={{ background: current.from.swatch ?? "var(--linen)" }}
               />
-              {current.from.name} · স্টক শেষ
+              {current.from.name} · {t("soldOut")}
             </span>
           )
         ) : null}
         {mode === "photo" && current.placeholder ? (
           <span className="label absolute left-3 top-3 rounded-full bg-porcelain/90 px-3 py-1.5 text-[0.58rem] text-mist backdrop-blur-sm">
-            নমুনা ছবি
+            {t("gallerySamplePhoto")}
           </span>
         ) : null}
         {mode === "3d" && !product.modelUrl ? (
           <span className="label absolute left-3 top-3 max-w-[75%] rounded-[var(--radius-md)] bg-porcelain/90 px-3 py-1.5 text-[0.58rem] leading-relaxed text-mist backdrop-blur-sm">
-            নমুনা ৩ডি ছবি — আসল পণ্য নয়
+            {t("gallerySample3d")}
           </span>
         ) : null}
 
@@ -243,7 +268,7 @@ export function Gallery() {
                 type="button"
                 onClick={() => setStopped((v) => !v)}
                 className="absolute bottom-3 right-3 grid size-9 place-items-center rounded-full bg-ink/70 text-porcelain backdrop-blur transition hover:bg-ink/85"
-                aria-label={stopped ? "স্লাইড চালু করুন" : "স্লাইড থামান"}
+                aria-label={t(stopped ? "a11ySlidePlay" : "a11ySlidePause")}
               >
                 <Icon name={stopped ? "play" : "pause"} size={14} strokeWidth={stopped ? 0 : 2} className={stopped ? "fill-current" : undefined} />
               </button>
@@ -252,7 +277,7 @@ export function Gallery() {
               type="button"
               onClick={() => go(-1)}
               className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-porcelain/90 text-ink shadow-soft backdrop-blur transition hover:bg-porcelain"
-              aria-label="আগের ছবি"
+              aria-label={t("a11yPhotoPrevious")}
             >
               <Icon name="chevron-left" />
             </button>
@@ -260,7 +285,7 @@ export function Gallery() {
               type="button"
               onClick={() => go(1)}
               className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-porcelain/90 text-ink shadow-soft backdrop-blur transition hover:bg-porcelain"
-              aria-label="পরের ছবি"
+              aria-label={t("a11yPhotoNext")}
             >
               <Icon name="chevron-right" />
             </button>
@@ -272,7 +297,7 @@ export function Gallery() {
       <div
         className="-mx-1 mt-3 flex snap-x gap-2.5 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="group"
-        aria-label="ছবি বাছাই করুন"
+        aria-label={t("a11yPhotoPick")}
       >
         {images.map((img, i) => (
           <button
@@ -282,11 +307,11 @@ export function Gallery() {
               setMode("photo");
               setIndex(i);
             }}
-            aria-label={`${bn(count)}টির মধ্যে ${bn(i + 1)} নম্বর ছবি`}
+            aria-label={t("a11yPhotoNumber", { total: bn(count), number: bn(i + 1) })}
             aria-current={mode === "photo" && i === index}
             className={`${thumbBase} ${thumbState(mode === "photo" && i === index)}`}
           >
-            <Image src={img.url} alt="" fill sizes="72px" unoptimized={isSvg(img.url)} className="object-cover" />
+            <Image src={img.url} alt="" fill sizes="72px" fetchPriority="low" unoptimized={isSvg(img.url)} className="object-cover" />
           </button>
         ))}
         {product.videoUrl ? (
@@ -294,17 +319,17 @@ export function Gallery() {
             type="button"
             onClick={() => setMode("video")}
             aria-pressed={mode === "video"}
-            aria-label="ভিডিও দেখুন"
+            aria-label={t("a11yWatchVideo")}
             className={`${thumbBase} ${thumbState(mode === "video")}`}
           >
-            <Image src={images[0]!.url} alt="" fill sizes="72px" unoptimized={isSvg(images[0]!.url)} className="object-cover" />
+            <Image src={images[0]!.url} alt="" fill sizes="72px" fetchPriority="low" unoptimized={isSvg(images[0]!.url)} className="object-cover" />
             <span className="absolute inset-0 grid place-items-center bg-ink/45 text-porcelain">
               <span className="grid size-8 place-items-center rounded-full bg-porcelain/95 text-ink">
                 <Icon name="play" size={14} strokeWidth={0} className="fill-current" />
               </span>
             </span>
             <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-0.5 text-center text-[0.55rem] font-semibold uppercase tracking-wider text-porcelain">
-              ভিডিও
+              {t("galleryVideo")}
             </span>
           </button>
         ) : null}
@@ -313,12 +338,12 @@ export function Gallery() {
             type="button"
             onClick={() => setMode("3d")}
             aria-pressed={mode === "3d"}
-            aria-label={product.modelUrl ? "৩ডি-তে দেখুন" : "নমুনা ৩ডি ছবি দেখুন"}
+            aria-label={t(product.modelUrl ? "a11yView3d" : "a11yViewSample3d")}
             className={`${thumbBase} grid place-items-center bg-porcelain text-graphite ${thumbState(mode === "3d")}`}
           >
             <span className="flex flex-col items-center gap-1">
               <Icon name="cube" size={22} />
-              <span className="text-[0.6rem] font-semibold">৩ডি</span>
+              <span className="text-[0.6rem] font-semibold">{t("gallery3d")}</span>
             </span>
           </button>
         ) : null}

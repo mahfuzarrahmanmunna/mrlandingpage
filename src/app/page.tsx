@@ -16,7 +16,9 @@ import { MetaPixel } from "@/components/storefront/MetaPixel";
 import { StickyBar } from "@/components/storefront/StickyBar";
 import { StorefrontAnalytics } from "@/components/storefront/StorefrontAnalytics";
 import { StorefrontProvider } from "@/components/storefront/StorefrontProvider";
+import { FloatingContactButtons } from "@/components/ui/FloatingContactButtons";
 import { absoluteUrl, jsonLd, keywords, organizationJsonLd, productJsonLd, seoDescription, seoTitle } from "@/lib/seo";
+import { textFor } from "@/lib/site-text";
 import { getStorefront } from "@/lib/storefront";
 import type { PublicProduct, PublicSettings } from "@/lib/types";
 
@@ -36,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     keywords: keywords(product, settings),
-    alternates: { canonical: "/" },
+    alternates: { canonical: "/", languages: { "bn-BD": "/", "x-default": "/" } },
     category: "ঘড়ি",
     openGraph: {
       type: "website",
@@ -87,21 +89,23 @@ function StructuredData({ product, settings }: { product: PublicProduct; setting
 
 export default async function Home() {
   const [{ product, settings, connected }, year] = await Promise.all([getStorefront(), copyrightYear()]);
+  const t = textFor(settings.texts);
 
   if (!product || product.variants.length === 0) {
     return (
       <>
         <GoogleTagManager />
         <MetaPixel />
-        <Header brandName={settings.brandName} logoUrl={settings.logoUrl} announcement={settings.announcement} />
+        <Header brandName={settings.brandName} logoUrl={settings.logoUrl} announcement={settings.announcement} texts={settings.texts} />
         <main id="main" className="mx-auto grid min-h-[70vh] max-w-3xl place-items-center px-6 text-center">
           <div>
             <p className="label text-champagne-ink">{settings.brandName}</p>
-            <h1 lang="bn" className="display mt-6 text-5xl text-ink">নতুন ঘড়ি শীঘ্রই আসছে</h1>
-            <p lang="bn" className="mt-6 text-graphite">আমাদের পরবর্তী ঘড়িটি প্রস্তুত হচ্ছে। একটু পরে আবার দেখুন।</p>
+            <h1 lang="bn" className="display mt-6 text-5xl text-ink">{t("emptyTitle")}</h1>
+            {t("emptyText") ? <p lang="bn" className="mt-6 text-graphite">{t("emptyText")}</p> : null}
           </div>
         </main>
         <Footer settings={settings} year={year} />
+        <FloatingContactButtons settings={settings} />
       </>
     );
   }
@@ -115,25 +119,26 @@ export default async function Home() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-ink focus:px-4 focus:py-3 focus:text-porcelain"
       >
-        মূল অংশে যান
+        {t("a11ySkip")}
       </a>
       {/* {product.isDemo || !connected ? <PreviewNotice /> : null} */}
-      <Header brandName={settings.brandName} logoUrl={settings.logoUrl} announcement={settings.announcement} />
+      <Header brandName={settings.brandName} logoUrl={settings.logoUrl} announcement={settings.announcement} texts={settings.texts} />
       <main id="main" lang="bn" className="bg-ivory">
         <div className="relative isolate overflow-x-clip bg-[radial-gradient(70%_60%_at_25%_0%,#f3ecdd_0%,transparent_70%),linear-gradient(180deg,#f7f3eb_0%,var(--ivory)_60%)]">
           <div className="relative z-10">
             <Hero />
           </div>
         </div>
-        <TrustHighlights items={settings.trustHighlights} />
-        <Specifications product={product} />
+        <TrustHighlights items={settings.trustHighlights} label={t("a11yTrust")} />
+        <Specifications product={product} t={t} />
         <VariantSelector />
-        <OrderSection />
-        <WhyChoose brandName={settings.brandName} items={settings.whyChoose} testimonials={settings.testimonials} />
-        <FinalCta title={product.title} image={product.images[0]} cod={settings.codEnabled} />
+        <OrderSection t={t} />
+        <WhyChoose brandName={settings.brandName} items={settings.whyChoose} testimonials={settings.testimonials} t={t} />
+        <FinalCta title={product.title} image={product.images[0]} cod={settings.codEnabled} t={t} />
       </main>
       <Footer settings={settings} year={year} enquiry={<EnquiryForm />} />
       <StickyBar />
+      <FloatingContactButtons settings={settings} />
       <MotionProvider />
       <StructuredData product={product} settings={settings} />
     </StorefrontProvider>

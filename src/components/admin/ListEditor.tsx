@@ -11,14 +11,18 @@ export function ListEditor<T>({
   addLabel,
   max = 50,
   empty,
+  locked = false,
 }: {
   items: T[];
   onChange: (next: T[]) => void;
   render: (item: T, update: (patch: Partial<T>) => void, index: number) => ReactNode;
-  create: () => T;
-  addLabel: string;
+  /** Omit both to hide the add button. */
+  create?: () => T;
+  addLabel?: string;
   max?: number;
   empty?: string;
+  /** Blocks reordering and removal, e.g. while an upload targets a row. */
+  locked?: boolean;
 }) {
   const update = (i: number) => (patch: Partial<T>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const move = (i: number, dir: -1 | 1) => {
@@ -36,13 +40,13 @@ export function ListEditor<T>({
           <div className="mb-3 flex items-center justify-between">
             <span className="label text-mist">#{i + 1}</span>
             <div className="flex gap-1 text-xs">
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="min-h-8 rounded px-2 text-graphite hover:bg-linen disabled:opacity-30" aria-label="Move up">
+              <button type="button" onClick={() => move(i, -1)} disabled={locked || i === 0} className="min-h-8 rounded px-2 text-graphite hover:bg-linen disabled:opacity-30" aria-label="Move up">
                 ↑
               </button>
-              <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} className="min-h-8 rounded px-2 text-graphite hover:bg-linen disabled:opacity-30" aria-label="Move down">
+              <button type="button" onClick={() => move(i, 1)} disabled={locked || i === items.length - 1} className="min-h-8 rounded px-2 text-graphite hover:bg-linen disabled:opacity-30" aria-label="Move down">
                 ↓
               </button>
-              <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} className="min-h-8 rounded px-2 text-danger hover:bg-danger-soft">
+              <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} disabled={locked} className="min-h-8 rounded px-2 text-danger hover:bg-danger-soft disabled:opacity-30">
                 Remove
               </button>
             </div>
@@ -50,7 +54,7 @@ export function ListEditor<T>({
           {render(item, update(i), i)}
         </div>
       ))}
-      {items.length < max ? (
+      {create && items.length < max ? (
         <button
           type="button"
           onClick={() => onChange([...items, create()])}

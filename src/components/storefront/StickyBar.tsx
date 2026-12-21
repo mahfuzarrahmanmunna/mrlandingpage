@@ -11,7 +11,7 @@ import { useStorefront } from "./StorefrontProvider";
  * hides while the order form or footer is on screen, so it never covers fields.
  */
 export function StickyBar() {
-  const { product, variant, unitPrice, settings } = useStorefront();
+  const { product, variant, unitPrice, settings, t } = useStorefront();
   const [heroGone, setHeroGone] = useState(false);
   const [blocked, setBlocked] = useState(false);
 
@@ -58,7 +58,7 @@ export function StickyBar() {
           <p className="num text-xl font-extrabold leading-tight text-ink">{bnMoney(unitPrice, settings.currency)}</p>
         </div>
         <Button onClick={goToOrder} disabled={variant.stock < 1} size="md" className="px-7 text-base">
-          {variant.stock < 1 ? "স্টক শেষ" : "অর্ডার করুন"}
+          {t(variant.stock < 1 ? "soldOut" : "stickyOrder")}
         </Button>
       </div>
     </div>

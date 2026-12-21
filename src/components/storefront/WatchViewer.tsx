@@ -18,6 +18,8 @@ type Props = {
   dialColor?: string;
   onFail: () => void;
   reducedMotion: boolean;
+  label: string;
+  loadingText: (percent: string) => string;
 };
 
 class ViewerBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -33,12 +35,12 @@ class ViewerBoundary extends Component<{ onFail: () => void; children: ReactNode
   }
 }
 
-function Loader() {
+function Loader({ text }: { text: (percent: string) => string }) {
   const { progress } = useProgress();
   return (
     <Html center>
       <div className="label whitespace-nowrap text-mist" role="status">
-        ৩ডি লোড হচ্ছে · {bn(Math.round(progress))}%
+        {text(bn(Math.round(progress)))}
       </div>
     </Html>
   );
@@ -179,7 +181,7 @@ function ProceduralWatch({ dialColor = "#efe7d8", animate }: { dialColor?: strin
   );
 }
 
-export default function WatchViewer({ modelUrl, dialColor, onFail, reducedMotion }: Props) {
+export default function WatchViewer({ modelUrl, dialColor, onFail, reducedMotion, label, loadingText }: Props) {
   useEffect(() => {
     try {
       const c = document.createElement("canvas");
@@ -204,11 +206,11 @@ export default function WatchViewer({ modelUrl, dialColor, onFail, reducedMotion
               onFail();
             });
           }}
-          aria-label={modelUrl ? "ঘড়ির ৩ডি ছবি — ঘুরিয়ে দেখুন" : "নমুনা ৩ডি ঘড়ি"}
+          aria-label={label}
         >
           <ambientLight intensity={0.35} />
           <directionalLight position={[3, 4, 5]} intensity={1.4} />
-          <Suspense fallback={<Loader />}>
+          <Suspense fallback={<Loader text={loadingText} />}>
             <SceneContents modelUrl={modelUrl} dialColor={dialColor} reducedMotion={reducedMotion} />
             <Environment resolution={256}>
               <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[8, 2, 1]} />

@@ -4,10 +4,10 @@ import { LinkButton } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { trackEvent } from "@/lib/analytics";
 import { fillTemplate, bn, bnMoney, telHref, whatsappHref } from "@/lib/format";
-import { useStorefront } from "./StorefrontProvider";
+import { useStorefront, useText } from "./StorefrontProvider";
 
 export function PriceDisplay({ size = "lg" }: { size?: "lg" | "md" }) {
-  const { unitPrice, compareAtPrice, settings } = useStorefront();
+  const { unitPrice, compareAtPrice, settings, t } = useStorefront();
   const money = (n: number) => bnMoney(n, settings.currency);
   const onSale = Boolean(compareAtPrice && compareAtPrice > unitPrice);
   const off = onSale ? Math.round(((compareAtPrice! - unitPrice) / compareAtPrice!) * 100) : 0;
@@ -19,11 +19,11 @@ export function PriceDisplay({ size = "lg" }: { size?: "lg" | "md" }) {
       {onSale ? (
         <>
           <span className="num text-lg text-mist line-through decoration-1">
-            <span className="sr-only">আগের দাম </span>
+            <span className="sr-only">{t("a11yOldPrice")} </span>
             {money(compareAtPrice!)}
           </span>
           {off > 0 ? (
-            <span className="num rounded-[6px] bg-offer px-2 py-1 text-[0.8rem] font-bold text-white">{bn(off)}% ছাড়</span>
+            <span className="num rounded-[6px] bg-offer px-2 py-1 text-[0.8rem] font-bold text-white">{t("discountBadge", { percent: bn(off) })}</span>
           ) : null}
         </>
       ) : null}
@@ -32,7 +32,7 @@ export function PriceDisplay({ size = "lg" }: { size?: "lg" | "md" }) {
 }
 
 export function StockStatus() {
-  const { variant } = useStorefront();
+  const { variant, t } = useStorefront();
   const inStock = variant.stock > 0;
   return (
     <p
@@ -44,18 +44,18 @@ export function StockStatus() {
       <span aria-hidden className={`inline-block size-2 rounded-full ${inStock ? "bg-success" : "bg-danger"}`} />
       {inStock ? (
         <span className="num">
-          স্টকে আছে
-          {variant.stock <= 3 ? <span> · মাত্র {bn(variant.stock)}টি বাকি</span> : null}
+          {t("inStock")}
+          {variant.stock <= 3 ? <span> · {t("fewLeft", { count: bn(variant.stock) })}</span> : null}
         </span>
       ) : (
-        <span>এই মুহূর্তে স্টকে নেই</span>
+        <span>{t("outOfStock")}</span>
       )}
     </p>
   );
 }
 
 export function QuantityStepper({ id = "qty" }: { id?: string }) {
-  const { quantity, setQuantity, maxQuantity } = useStorefront();
+  const { quantity, setQuantity, maxQuantity, t } = useStorefront();
   const disabled = maxQuantity < 1;
   return (
     <div className="inline-flex items-center overflow-hidden rounded-full border border-rule bg-white">
@@ -64,13 +64,13 @@ export function QuantityStepper({ id = "qty" }: { id?: string }) {
         onClick={() => setQuantity(quantity - 1)}
         disabled={disabled || quantity <= 1}
         className="grid size-11 place-items-center text-ink transition hover:bg-linen disabled:text-steel disabled:hover:bg-transparent"
-        aria-label="পরিমাণ কমান"
+        aria-label={t("a11yQuantityLess")}
         aria-controls={id}
       >
         <Icon name="minus" size={16} />
       </button>
       <label htmlFor={id} className="sr-only">
-        পরিমাণ
+        {t("quantityLabel")}
       </label>
       <input
         id={id}
@@ -88,7 +88,7 @@ export function QuantityStepper({ id = "qty" }: { id?: string }) {
         onClick={() => setQuantity(quantity + 1)}
         disabled={disabled || quantity >= maxQuantity}
         className="grid size-11 place-items-center text-ink transition hover:bg-linen disabled:text-steel disabled:hover:bg-transparent"
-        aria-label="পরিমাণ বাড়ান"
+        aria-label={t("a11yQuantityMore")}
         aria-controls={id}
       >
         <Icon name="plus" size={16} />
@@ -98,12 +98,12 @@ export function QuantityStepper({ id = "qty" }: { id?: string }) {
 }
 
 export function VariantSwatches() {
-  const { product, variant, setVariantKey } = useStorefront();
+  const { product, variant, setVariantKey, t } = useStorefront();
   if (product.variants.length < 2) return null;
   return (
     <fieldset>
       <legend className="mb-3 text-[0.95rem] text-graphite">
-        রঙ: <span className="font-semibold text-ink">{variant.name}</span>
+        {t("colourLabel")} <span className="font-semibold text-ink">{variant.name}</span>
       </legend>
       <div className="flex flex-wrap gap-2">
         {product.variants.map((v) => {
@@ -125,7 +125,7 @@ export function VariantSwatches() {
                 disabled={!v.available}
                 onChange={() => setVariantKey(v.key)}
                 className="sr-only"
-                aria-label={`${v.name}${v.available ? "" : " (স্টক শেষ)"}`}
+                aria-label={`${v.name}${v.available ? "" : ` (${t("soldOut")})`}`}
               />
               <span
                 aria-hidden
@@ -137,7 +137,7 @@ export function VariantSwatches() {
               </span>
               {!v.available ? (
                 <span aria-hidden className="text-xs text-mist">
-                  স্টক শেষ
+                  {t("soldOut")}
                 </span>
               ) : null}
             </label>
@@ -165,6 +165,7 @@ export function useContactLinks() {
 
 export function ContactActions({ compact = false }: { compact?: boolean }) {
   const { whatsapp, phone } = useContactLinks();
+  const t = useText();
   if (!whatsapp && !phone) return null;
   return (
     <div className={`grid min-w-0 gap-2.5 ${whatsapp && phone ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -177,9 +178,9 @@ export function ContactActions({ compact = false }: { compact?: boolean }) {
           className="min-w-0 border-[#25d366] bg-[#25d366] px-3 text-white hover:border-[#1ebe5b] hover:bg-[#1ebe5b] hover:text-white"
           onClick={() => trackEvent("contact", { contact_method: "whatsapp" })}
           icon={<Icon name="whatsapp" size={18} />}
-          aria-label="হোয়াটসঅ্যাপে অর্ডার করুন (হোয়াটসঅ্যাপ খুলবে)"
+          aria-label={t("a11yWhatsappOrder")}
         >
-          হোয়াটসঅ্যাপ
+          {t("whatsappButton")}
         </LinkButton>
       ) : null}
       {phone ? (
@@ -191,7 +192,7 @@ export function ContactActions({ compact = false }: { compact?: boolean }) {
           onClick={() => trackEvent("contact", { contact_method: "phone" })}
           icon={<Icon name="phone" size={18} />}
         >
-          কল করুন
+          {t("callButton")}
         </LinkButton>
       ) : null}
     </div>

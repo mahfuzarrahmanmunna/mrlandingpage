@@ -4,13 +4,14 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { buttonClass } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { textFor, type SiteTexts, type TextKey } from "@/lib/site-text";
 
-const NAV = [
-  { href: "#top", label: "ঘড়ি" },
-  { href: "#details", label: "বৈশিষ্ট্য" },
-  { href: "#editions", label: "রঙ বাছাই" },
-  { href: "#order", label: "অর্ডার" },
-  { href: "#contact", label: "যোগাযোগ" },
+const NAV: { href: string; label: TextKey }[] = [
+  { href: "#top", label: "navTop" },
+  { href: "#details", label: "navDetails" },
+  { href: "#editions", label: "navEditions" },
+  { href: "#order", label: "navOrder" },
+  { href: "#contact", label: "navContact" },
 ];
 
 export function Wordmark({ brandName, logoUrl, dark = false }: { brandName: string; logoUrl?: string; dark?: boolean }) {
@@ -28,7 +29,8 @@ export function Wordmark({ brandName, logoUrl, dark = false }: { brandName: stri
   );
 }
 
-export function Header({ brandName, logoUrl, announcement }: { brandName: string; logoUrl?: string; announcement?: string }) {
+export function Header({ brandName, logoUrl, announcement, texts }: { brandName: string; logoUrl?: string; announcement?: string; texts: SiteTexts }) {
+  const t = textFor(texts);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -49,7 +51,7 @@ export function Header({ brandName, logoUrl, announcement }: { brandName: string
   return (
     <>
       {announcement ? (
-        <div lang="bn" className="bg-night px-4 py-2.5 text-center text-[0.85rem] font-medium tracking-wide text-white/90">
+        <div lang="bn" className="bg-night px-4 py-2.5 text-center text-[0.85rem] font-semibold tracking-wide text-white/90">
           <span aria-hidden className="mr-2 inline-block size-1.5 -translate-y-px rounded-full bg-champagne-light align-middle" />
           {announcement}
         </div>
@@ -61,19 +63,19 @@ export function Header({ brandName, logoUrl, announcement }: { brandName: string
         }`}
       >
         <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1360px] items-center justify-between gap-3 px-4 sm:gap-6  sm:px-8 lg:px-12">
-          <a href="#top" className="flex min-h-11 items-center" aria-label={`${brandName} — উপরে যান`}>
+          <a href="#top" className="flex min-h-11 items-center" aria-label={`${brandName} — ${t("a11yToTop")}`}>
             <Wordmark brandName={brandName} logoUrl={logoUrl} />
           </a>
 
-          <nav aria-label="পেজের অংশ" className="hidden lg:block">
+          <nav aria-label={t("a11yPageNav")} className="hidden lg:block">
             <ul className="flex items-center gap-8">
               {NAV.slice(1).map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}
-                    className="relative inline-flex min-h-11 items-center text-[0.95rem] font-medium text-graphite transition-colors after:absolute after:inset-x-0 after:bottom-2 after:h-px after:origin-left after:scale-x-0 after:bg-champagne after:transition-transform after:duration-300 hover:text-ink hover:after:scale-x-100"
+                    className="relative inline-flex min-h-11 items-center text-[0.95rem] font-semibold text-graphite transition-colors after:absolute after:inset-x-0 after:bottom-2 after:h-px after:origin-left after:scale-x-0 after:bg-champagne after:transition-transform after:duration-300 hover:text-ink hover:after:scale-x-100"
                   >
-                    {n.label}
+                    {t(n.label)}
                   </a>
                 </li>
               ))}
@@ -82,14 +84,14 @@ export function Header({ brandName, logoUrl, announcement }: { brandName: string
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <a href="#order" className={buttonClass("primary", "sm", "px-4 sm:px-5")}>
-              অর্ডার করুন
+              {t("headerOrder")}
             </a>
             <button
               type="button"
               className="grid size-11 place-items-center rounded-full text-ink transition hover:bg-linen lg:hidden"
               aria-expanded={open}
               aria-controls="mobile-nav"
-              aria-label={open ? "মেনু বন্ধ করুন" : "মেনু খুলুন"}
+              aria-label={t(open ? "a11yMenuClose" : "a11yMenuOpen")}
               onClick={() => setOpen((o) => !o)}
             >
               {open ? (
@@ -105,7 +107,7 @@ export function Header({ brandName, logoUrl, announcement }: { brandName: string
 
         <nav
           id="mobile-nav"
-          aria-label="পেজের অংশ"
+          aria-label={t("a11yPageNav")}
           className={`overflow-hidden border-t border-rule-soft bg-ivory transition-[max-height,opacity] duration-500 lg:hidden ${
             open ? "max-h-96 opacity-100" : "pointer-events-none max-h-0 opacity-0"
           }`}
@@ -119,7 +121,7 @@ export function Header({ brandName, logoUrl, announcement }: { brandName: string
                   onClick={() => setOpen(false)}
                   className="flex min-h-12 items-center justify-between border-b border-rule-soft text-lg font-semibold text-ink last:border-0"
                 >
-                  {n.label}
+                  {t(n.label)}
                   <Icon name="arrow-right" size={18} className="text-mist" />
                 </a>
               </li>

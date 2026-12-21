@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { bn, telHref, whatsappHref } from "@/lib/format";
+import { textFor, type TextKey } from "@/lib/site-text";
 import type { PublicSettings } from "@/lib/types";
 import { Wordmark } from "./Header";
 
 const SOCIAL = ["facebook", "instagram", "tiktok", "youtube"] as const;
-const SOCIAL_NAME: Record<(typeof SOCIAL)[number], string> = {
-  facebook: "ফেসবুক",
-  instagram: "ইনস্টাগ্রাম",
-  tiktok: "টিকটক",
-  youtube: "ইউটিউব",
+const SOCIAL_NAME: Record<(typeof SOCIAL)[number], TextKey> = {
+  facebook: "a11yFacebook",
+  instagram: "a11yInstagram",
+  tiktok: "a11yTiktok",
+  youtube: "a11yYoutube",
 };
 
 function Policy({ title, body }: { title: string; body: string }) {
@@ -27,13 +28,14 @@ function Policy({ title, body }: { title: string; body: string }) {
 /** Section 8b — contact, real policies, social links. */
 export function Footer({ settings, year, enquiry }: { settings: PublicSettings; year: number; enquiry?: ReactNode }) {
   const { contact, policies, social } = settings;
-  const wa = contact.whatsapp ? whatsappHref(contact.whatsapp, `আসসালামু আলাইকুম, ${settings.brandName}`) : null;
+  const t = textFor(settings.texts);
+  const wa = contact.whatsapp ? whatsappHref(contact.whatsapp, t("footerWhatsappMessage", { brand: settings.brandName })) : null;
   const tel = contact.phone ? telHref(contact.phone) : null;
   const policyList = [
-    ["ডেলিভারি নীতি", policies.shipping],
-    ["রিটার্ন ও এক্সচেঞ্জ", policies.returns],
-    ["ওয়ারেন্টি", policies.warranty],
-    ["গোপনীয়তা নীতি", policies.privacy],
+    [t("policyShipping"), policies.shipping],
+    [t("policyReturns"), policies.returns],
+    [t("policyWarranty"), policies.warranty],
+    [t("policyPrivacy"), policies.privacy],
   ].filter(([, body]) => body) as [string, string][];
   const socials = SOCIAL.filter((s) => social[s]);
 
@@ -53,7 +55,7 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
             {wa ? (
               <li>
                 <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-3 text-ink hover:text-champagne-ink transition-colors">
-                  <Icon name="whatsapp" size={18} className="text-mist" /> হোয়াটসঅ্যাপ {bn(contact.whatsapp!)}
+                  <Icon name="whatsapp" size={18} className="text-mist" /> {t("footerWhatsapp")} {bn(contact.whatsapp!)}
                 </a>
               </li>
             ) : null}
@@ -68,7 +70,7 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
             {contact.hours ? <li className="text-mist">{contact.hours}</li> : null}
           </ul>
           {socials.length ? (
-            <ul className="mt-6 flex gap-2" aria-label="সোশ্যাল মিডিয়া">
+            <ul className="mt-6 flex gap-2" aria-label={t("a11ySocial")}>
               {socials.map((s) => (
                 <li key={s}>
                   <a
@@ -76,7 +78,7 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
                     target="_blank"
                     rel="noopener noreferrer"
                     className="grid size-11 place-items-center rounded-full border border-rule text-graphite transition hover:border-ink hover:bg-ink hover:text-white"
-                    aria-label={`${settings.brandName} — ${SOCIAL_NAME[s]}`}
+                    aria-label={`${settings.brandName} — ${t(SOCIAL_NAME[s])}`}
                   >
                     <Icon name={s} size={18} />
                   </a>
@@ -89,8 +91,8 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
         <div className="lg:col-span-4">
           {enquiry ? (
             <>
-              <p className="eyebrow">কোনো প্রশ্ন আছে?</p>
-              <p className="mt-3 text-xl font-bold text-ink">আপনার নম্বর দিন — আমরা কল করব।</p>
+              {t("enquiryEyebrow") ? <p className="eyebrow">{t("enquiryEyebrow")}</p> : null}
+              <p className="mt-3 text-xl font-bold text-ink">{t("enquiryTitle")}</p>
               <div className="mt-6">{enquiry}</div>
             </>
           ) : null}
@@ -99,10 +101,10 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
         <div className="lg:col-span-4">
           {policyList.length ? (
             <>
-              <p className="eyebrow">নীতিমালা</p>
+              {t("policiesEyebrow") ? <p className="eyebrow">{t("policiesEyebrow")}</p> : null}
               <div className="mt-3 border-t border-rule">
-                {policyList.map(([title, body]) => (
-                  <Policy key={title} title={title} body={body} />
+                {policyList.map(([title, body], i) => (
+                  <Policy key={i} title={title} body={body} />
                 ))}
               </div>
             </>
@@ -111,10 +113,8 @@ export function Footer({ settings, year, enquiry }: { settings: PublicSettings; 
       </div>
       <div className="bg-night">
         <div className="mx-auto flex w-full max-w-[1240px] flex-col justify-between gap-2 px-4 py-5 text-xs text-white/60 sm:flex-row sm:px-8 lg:px-10">
-          <p>
-            © {bn(year)} {settings.brandName}। সর্বস্বত্ব সংরক্ষিত।
-          </p>
-          <p>সব দাম টাকায় ({settings.currency.symbol})।</p>
+          <p>{t("copyright", { year: bn(year), brand: settings.brandName })}</p>
+          <p>{t("currencyNote", { symbol: settings.currency.symbol })}</p>
         </div>
       </div>
     </footer>

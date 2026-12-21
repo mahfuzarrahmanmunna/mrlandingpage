@@ -6,8 +6,10 @@ import { Suspense, useState, type ReactNode } from "react";
 
 const NAV = [
   { href: "/admin", label: "Overview" },
+  { href: "/admin/analytics", label: "Visitors" },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/leads", label: "Leads" },
+  { href: "/admin/home", label: "Home page" },
   { href: "/admin/product", label: "Product" },
   { href: "/admin/settings", label: "Store settings" },
 ];

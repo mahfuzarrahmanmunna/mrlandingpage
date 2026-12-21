@@ -56,6 +56,7 @@ const SiteSettingsSchema = new Schema(
       email: { type: String, trim: true, maxlength: 120 },
       address: { type: String, trim: true, maxlength: 240 },
       hours: { type: String, trim: true, maxlength: 120 },
+      messenger: { type: String, trim: true, maxlength: 300 },
     },
     social: {
       facebook: { type: String, trim: true, maxlength: 300 },
@@ -83,6 +84,8 @@ const SiteSettingsSchema = new Schema(
       default: "আসসালামু আলাইকুম, আমি {product} ({variant}) — {quantity}টি অর্ডার করতে চাই।",
     },
     maxQuantityPerOrder: { type: Number, min: 1, max: 99, default: 5 },
+    /** Edited page copy by TextKey (see lib/site-text.ts); validated by homeSchema. */
+    texts: { type: Schema.Types.Mixed },
   },
   { timestamps: true },
 );

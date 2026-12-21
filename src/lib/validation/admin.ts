@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LEAD_STATUSES } from "@/lib/models/Lead";
 import { ORDER_STATUSES, PAYMENT_STATUSES } from "@/lib/models/Order";
+import { OPTIONAL_KEYS, TEXT_DEFAULTS, TEXT_MAX, placeholders, type SiteTexts, type TextKey } from "@/lib/site-text";
 
 const str = (max: number) => z.string().trim().max(max);
 const optStr = (max: number) => z.string().trim().max(max).optional().default("");
@@ -131,8 +132,6 @@ export const settingsSchema = z
   .object({
     brandName: str(60).min(1),
     logoUrl: urlOrPath.optional().default(""),
-    announcement: optStr(160),
-    hero: z.object({ eyebrow: optStr(80), headline: optStr(120), subheadline: optStr(240) }),
     currency: z.object({ code: str(3).min(3), symbol: str(4).min(1) }),
     contact: z.object({
       phone: phoneLike,
@@ -140,23 +139,13 @@ export const settingsSchema = z
       email: z.union([z.literal(""), z.email().max(120)]).optional().default(""),
       address: optStr(240),
       hours: optStr(120),
+      messenger: httpsOrEmpty,
     }),
     social: z.object({
       facebook: httpsOrEmpty,
       instagram: httpsOrEmpty,
       tiktok: httpsOrEmpty,
       youtube: httpsOrEmpty,
-    }),
-    trustHighlights: z.array(highlightSchema).max(6),
-    whyChoose: z.array(highlightSchema).max(8),
-    testimonials: z
-      .array(z.object({ name: str(60).min(1), location: optStr(60), text: str(500).min(1), approved: z.boolean() }))
-      .max(20),
-    policies: z.object({
-      shipping: optStr(3000),
-      returns: optStr(3000),
-      warranty: optStr(3000),
-      privacy: optStr(3000),
     }),
     shippingZones: z
       .array(
@@ -181,6 +170,45 @@ export const settingsSchema = z
   });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
+
+/** Edited page copy. Output keeps only the lines that differ from the defaults. */
+const textsSchema = z.record(z.string(), str(TEXT_MAX)).transform((input, ctx) => {
+  const out: SiteTexts = {};
+  for (const [name, value] of Object.entries(input)) {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", path: [name], message });
+    if (!Object.hasOwn(TEXT_DEFAULTS, name)) {
+      fail("Unknown line.");
+      continue;
+    }
+    const key = name as TextKey;
+    const allowed = placeholders(TEXT_DEFAULTS[key]);
+    const unknown = placeholders(value).find((p) => !allowed.includes(p));
+    if (!value && !OPTIONAL_KEYS.has(key)) fail("This line cannot be empty.");
+    else if (unknown) fail(`{${unknown}} cannot be used in this line.`);
+    else if (value !== TEXT_DEFAULTS[key]) out[key] = value;
+  }
+  return out;
+});
+
+/** Admin → Home page. Owns every settings field that settingsSchema does not. */
+export const homeSchema = z.object({
+  announcement: optStr(160),
+  hero: z.object({ eyebrow: optStr(80), headline: optStr(120), subheadline: optStr(240) }),
+  trustHighlights: z.array(highlightSchema).max(6),
+  whyChoose: z.array(highlightSchema).max(8),
+  testimonials: z
+    .array(z.object({ name: str(60).min(1), location: optStr(60), text: str(500).min(1), approved: z.boolean() }))
+    .max(20),
+  policies: z.object({
+    shipping: optStr(3000),
+    returns: optStr(3000),
+    warranty: optStr(3000),
+    privacy: optStr(3000),
+  }),
+  texts: textsSchema,
+});
+
+export type HomeInput = z.infer<typeof homeSchema>;
 
 export const orderUpdateSchema = z
   .object({

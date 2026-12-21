@@ -7,10 +7,10 @@ dashboard.
 - **Public:** `/` — hero + gallery (optional 3D), selection, highlights,
   specifications, editions, order form with same-page confirmation, why-us,
   final CTA, footer. Nothing else is public.
-- **Admin:** `/admin` — overview, orders, leads, product editor, store settings.
+- **Admin:** `/admin` — overview, orders, leads, home page text, product editor, store settings.
 
 Stack: Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4,
-MongoDB + Mongoose, Zod, React Three Fiber + Drei, GSAP + ScrollTrigger, Lenis,
+MongoDB + Mongoose, Zod, React Three Fiber + Drei, Lenis,
 `jose` sessions, `bcryptjs`, Vitest.
 
 ---
@@ -45,6 +45,7 @@ content, and order/enquiry submission returns "not available yet".
 | `NEXT_PUBLIC_SITE_URL` | yes in prod | Canonical origin (metadata, sitemap, admin origin check) |
 | `NEXT_PUBLIC_GTM_ID` | no | Google Tag Manager container ID (for example `GTM-ABC1234`); tracking is disabled when unset |
 | `IMAGE_HOSTS` | if using a CDN | Comma-separated hostnames for `next/image` (`res.cloudinary.com`, `i.ibb.co` and `i.ibb.co.com` are allowed by default) |
+| `IMGBB_API_KEY` | for image uploads | [ImgBB](https://api.imgbb.com/) key used by the admin image uploader; server-only |
 | `IP_HASH_SALT` | recommended | Salt for hashed IPs used in rate limiting |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | once | Only read by `npm run admin:create`; remove the password afterwards |
 
@@ -61,8 +62,8 @@ Set `NEXT_PUBLIC_GTM_ID` in the deployment environment to enable GTM on the publ
 The site deliberately **does not invent** anything. Until you provide these, the
 related UI is hidden or marked as a placeholder:
 
-1. **Real watch photography** — upload to Cloudinary/S3 (or similar) and paste
-   the https URLs in **Admin → Product** (product images and per-variant images).
+1. **Real watch photography** — upload the files in
+   **Admin → Product** (product images and per-variant images).
    The bundled `/public/placeholder/*.svg` illustrations are labelled
    "Placeholder image" on the page.
 2. **Product data** — title, description, verified specifications (blank fields
@@ -73,8 +74,8 @@ related UI is hidden or marked as a placeholder:
    only appear once set.
 4. **Delivery zones and fees** — the seeded "Inside/Outside Dhaka ৳80/৳150" are
    *preview values*. Orders are refused if no active zone exists.
-5. **Policies** — delivery, returns, warranty, privacy (shown in the footer when filled).
-6. **Trust highlights / Why us / testimonials** — only verified claims;
+5. **Policies** (Admin → Home page) — delivery, returns, warranty, privacy (shown in the footer when filled).
+6. **Trust highlights / Why us / testimonials** (Admin → Home page) — only verified claims;
    testimonials must be ticked "approved" to appear.
 7. **Logo** (optional — a typographic wordmark is used otherwise).
 8. **3D model** (optional) — a `.glb/.gltf` of *this exact watch*. Without one,
@@ -111,6 +112,23 @@ bKash):
 - Admin pages read the session inside `<Suspense>` (required by Cache
   Components) and are `private, no-store`, `noindex`.
 
+### Speed
+- `/` is static. The gallery loads only the visible photo first; GTM and the Meta
+  Pixel load after the page; Zod loads when a visitor first touches a form.
+- `vercel.json` runs server code in Mumbai (`bom1`), next to the MongoDB cluster.
+  Change it if the database moves.
+- Optimised images are cached for 31 days, so give replaced files in
+  `/public/images` a new name (admin uploads always get a new URL).
+
+### Home page text
+- Every fixed line (headings, buttons, form labels, errors, screen-reader text) has a
+  default in `src/lib/site-text.ts`. **Admin → Home page** stores only edited lines in
+  `SiteSettings.texts`, so deleting an override restores the default.
+- `{placeholders}` are filled in by the site; `*words*` become gold in headings.
+- To add a line: add the key and default to `TEXT_DEFAULTS`, list it in
+  `src/components/admin/home-sections.ts`, and render it with `t("key")`. Customer-facing
+  API/validation errors need an `err…` key with identical wording (`tests/home.test.ts` checks both).
+
 ### Orders — what the server guarantees (`src/lib/orders/service.ts`)
 - The request carries **no prices**; unit price, delivery fee, discount and total
   are computed from live DB data (`src/lib/pricing.ts`).
@@ -139,10 +157,10 @@ bKash):
 - Settings and lead export are owner-only; CSV export neutralises formula injection.
 
 ### Motion & 3D (progressive enhancement)
-- Content is fully visible without JavaScript. GSAP/ScrollTrigger load after
-  idle; reveals only arm once loaded. Lenis runs only on desktop fine-pointer
-  devices, is driven by the GSAP ticker, and is destroyed on unmount.
-- `prefers-reduced-motion`: no GSAP, no Lenis, no auto-rotate.
+- Content is fully visible without JavaScript. Reveals are CSS transitions
+  triggered by an IntersectionObserver; image drift is a CSS scroll timeline.
+  Lenis is downloaded only on desktop fine-pointer devices.
+- `prefers-reduced-motion`: no reveals, no Lenis, no auto-rotate.
 - The 3D viewer (`WatchViewer.tsx`) is loaded only when the visitor presses
   "3D preview"; it checks WebGL, handles context loss and load errors, and falls
   back to photos. It never covers purchase controls.
@@ -162,7 +180,7 @@ src/
                               # VariantSelector, OrderSection, WhyChoose, FinalCta, Footer
     storefront/               # provider, gallery, 3D viewer, order form/success, sticky bar…
     admin/                    # shell, editors, list editor, order actions, lead row
-    motion/                   # GSAP + Lenis provider, scroll/focus helper
+    motion/                   # Reveal + Lenis provider, scroll/focus helper
     ui/                       # Button, Icon
   lib/
     models/                   # Product, Order, Lead, AdminUser, SiteSettings, RateLimit

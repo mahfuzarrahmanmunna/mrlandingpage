@@ -4,13 +4,14 @@ import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { goToOrder } from "@/components/motion/scroll";
 import { Icon } from "@/components/ui/Icon";
+import { RichText } from "@/components/ui/RichText";
 import { QuantityStepper } from "@/components/storefront/PurchaseControls";
 import { useStorefront } from "@/components/storefront/StorefrontProvider";
 import { bn, bnMoney } from "@/lib/format";
 
 /** Section 5 — each edition with its own image, price, SKU and live availability. */
 export function VariantSelector() {
-  const { product, variant, setVariantKey, settings, maxQuantity, quantity, subtotal } = useStorefront();
+  const { product, variant, setVariantKey, settings, maxQuantity, quantity, subtotal, t } = useStorefront();
   const money = (n: number) => bnMoney(n, settings.currency);
 
   const cols = product.variants.length >= 5 ? "lg:grid-cols-5" : product.variants.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3";
@@ -20,31 +21,27 @@ export function VariantSelector() {
       <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-8 lg:px-10 lg:py-24">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
-            <p className="eyebrow" data-reveal>
-              রঙ বাছাই
-            </p>
+            {t("editionsEyebrow") ? (
+              <p className="eyebrow" data-reveal>
+                {t("editionsEyebrow")}
+              </p>
+            ) : null}
             <h2 id="editions-title" className="h-section num mt-4 text-ink" data-reveal>
-              {product.variants.length > 1 ? (
-                <>
-                  আপনার পছন্দের <span className="accent">রঙটি বেছে নিন</span>
-                </>
-              ) : (
-                <>আপনার ঘড়ি</>
-              )}
+              <RichText text={t(product.variants.length > 1 ? "editionsTitle" : "editionsTitleSingle")} />
             </h2>
           </div>
           <div className="panel flex flex-wrap items-center gap-x-5 gap-y-3 self-start px-4 py-3 lg:self-auto">
-            <span className="text-[0.95rem] text-graphite">পরিমাণ</span>
+            <span className="text-[0.95rem] text-graphite">{t("quantityLabel")}</span>
             <QuantityStepper id="editions-qty" />
             <span className="num text-2xl font-extrabold text-ink" aria-live="polite">
               {money(subtotal)}
-              <span className="sr-only"> ({bn(quantity)}টি)</span>
+              <span className="sr-only"> {t("a11yQuantityCount", { count: bn(quantity) })}</span>
             </span>
           </div>
         </div>
 
         <fieldset className="mt-8">
-          <legend className="sr-only">রঙ বাছাই করুন</legend>
+          <legend className="sr-only">{t("a11yColourPick")}</legend>
           <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${cols}`}>
             {product.variants.map((v) => {
               const selected = v.key === variant.key;
@@ -86,7 +83,7 @@ export function VariantSelector() {
                       <Icon name="check" size={14} strokeWidth={2.5} />
                     </span>
                     {!v.available ? (
-                      <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-1.5 text-center text-xs font-semibold text-white">স্টক শেষ</span>
+                      <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-1.5 text-center text-xs font-semibold text-white">{t("soldOut")}</span>
                     ) : null}
                   </div>
                   <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
@@ -102,7 +99,7 @@ export function VariantSelector() {
                     </p>
                     {v.available ? (
                       <p className={`num text-xs ${v.stock <= 3 ? "font-semibold text-offer" : "text-success"}`}>
-                        {v.stock <= 3 ? `মাত্র ${bn(v.stock)}টি বাকি` : "স্টকে আছে"}
+                        {v.stock <= 3 ? t("fewLeft", { count: bn(v.stock) }) : t("inStock")}
                       </p>
                     ) : null}
                   </div>
@@ -112,11 +109,11 @@ export function VariantSelector() {
           </div>
         </fieldset>
         {maxQuantity > 0 && maxQuantity < settings.maxQuantityPerOrder ? (
-          <p className="num mt-5 text-sm text-mist">এই রঙের সর্বোচ্চ {bn(maxQuantity)}টি অর্ডার করা যাবে।</p>
+          <p className="num mt-5 text-sm text-mist">{t("editionsMax", { count: bn(maxQuantity) })}</p>
         ) : null}
         <div className="mt-8 flex justify-center">
           <Button size="lg" onClick={goToOrder} disabled={variant.stock < 1} className="w-full sm:w-auto sm:min-w-80">
-            {variant.stock < 1 ? "স্টক শেষ" : `${variant.name} — অর্ডার করুন`}
+            {variant.stock < 1 ? t("soldOut") : t("editionsOrder", { name: variant.name })}
           </Button>
         </div>
       </div>

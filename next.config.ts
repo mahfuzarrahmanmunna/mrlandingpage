@@ -15,12 +15,17 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
+    // Most visitors arrive once from an ad: skip the extra round trip for the stylesheet.
+    inlineCss: true,
   },
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["mongoose", "mongodb-memory-server"],
   images: {
     formats: ["image/avif", "image/webp"],
+    // Uploads always get a new URL, so optimised copies can be kept for 31 days.
+    // To replace a file in /public/images, give it a new name.
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
       // ImgBB direct links (served from both domains).

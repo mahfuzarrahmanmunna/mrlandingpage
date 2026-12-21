@@ -19,7 +19,7 @@ async function SettingsContent() {
   const settings = await getAdminSettings();
   return (
     <>
-      <PageHeader title="Store settings" subtitle="Contact, delivery, payment, trust content and policies." />
+      <PageHeader title="Store settings" subtitle="Brand, contact, delivery and payment." />
       {admin.role !== "owner" ? <p className="mb-4 text-sm text-danger">Only the owner can save settings.</p> : null}
       <SettingsEditor initial={toSettingsForm(settings)} />
     </>

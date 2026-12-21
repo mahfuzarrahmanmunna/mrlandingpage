@@ -1,3 +1,5 @@
+import type { SiteTexts } from "@/lib/site-text";
+
 /**
  * Shared, serialisable shapes used across server and client.
  * These are the PUBLIC projections — never add private/admin-only fields here.
@@ -103,7 +105,7 @@ export type PublicSettings = {
   announcement?: string;
   hero: { eyebrow: string; headline?: string; subheadline: string };
   currency: { code: string; symbol: string };
-  contact: { phone?: string; whatsapp?: string; email?: string; address?: string; hours?: string };
+  contact: { phone?: string; whatsapp?: string; email?: string; address?: string; hours?: string; messenger?: string };
   social: SocialLinks;
   trustHighlights: Highlight[];
   whyChoose: Highlight[];
@@ -115,6 +117,8 @@ export type PublicSettings = {
   show3DPreview: boolean;
   whatsappMessage: string;
   maxQuantityPerOrder: number;
+  /** Owner-edited page copy; lines not listed use TEXT_DEFAULTS. */
+  texts: SiteTexts;
 };
 
 export type Storefront = {

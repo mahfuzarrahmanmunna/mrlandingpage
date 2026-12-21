@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -7,12 +8,15 @@ import { captureAttribution } from "@/lib/attribution";
 import { checkoutAnalytics, trackEcommerceEvent, trackPurchase } from "@/lib/analytics";
 import { bn, bnMoney } from "@/lib/format";
 import { calculateTotals } from "@/lib/pricing";
+import { errorText, TEXT_DEFAULTS } from "@/lib/site-text";
 import type { OrderConfirmation } from "@/lib/types";
-import { customerSchema, fieldErrors } from "@/lib/validation/order";
 import { TextArea, TextField } from "./Field";
 import { OrderSuccess } from "./OrderSuccess";
 import { ContactActions, QuantityStepper } from "./PurchaseControls";
 import { useStorefront } from "./StorefrontProvider";
+
+/** Zod is large, so it loads when the customer first touches the form, not with the page. */
+const loadValidation = () => import("@/lib/validation/order");
 
 type Values = { name: string; phone: string; address: string; city: string; zoneId: string; email: string; note: string };
 const FIELD_ORDER: (keyof Values)[] = ["name", "phone", "address", "city", "zoneId", "email", "note"];
@@ -34,7 +38,7 @@ function newKey() {
 }
 
 export function OrderForm() {
-  const { product, settings, connected, variant, quantity, unitPrice, applyStock, setVariantKey } = useStorefront();
+  const { product, settings, connected, variant, quantity, unitPrice, applyStock, setVariantKey, t } = useStorefront();
   const zones = settings.shippingZones;
   const [values, setValues] = useState<Values>({
     name: "",
@@ -53,6 +57,7 @@ export function OrderForm() {
   const readyAt = useRef<number>(0);
   const checkoutStarted = useRef(false);
   const warmedUp = useRef(false);
+  const sending = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -96,14 +101,17 @@ export function OrderForm() {
     if (errors[k]) setErrors(({ [k]: _removed, ...rest }) => rest);
   };
 
-  const validateField = (k: keyof Values) => {
+  const validateField = async (k: keyof Values) => {
+    const validation = await loadValidation().catch(() => null);
+    if (!validation) return; // submitting checks every field again
+    const { customerSchema } = validation;
     const shape = customerSchema.shape[k as keyof typeof customerSchema.shape];
     if (!shape) return;
     const res = shape.safeParse(values[k]);
     setErrors((prev) => {
       const next = { ...prev };
       if (res.success) delete next[k];
-      else next[k] = res.error.issues[0]?.message ?? "তথ্যটি সঠিক নয়।";
+      else next[k] = res.error.issues[0]?.message ?? TEXT_DEFAULTS.errField;
       return next;
     });
   };
@@ -117,9 +125,22 @@ export function OrderForm() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
-    setFormError(null);
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      await placeOrder();
+    } catch {
+      setFormError(TEXT_DEFAULTS.errOrderNetwork);
+      requestAnimationFrame(() => errorRef.current?.focus());
+    } finally {
+      sending.current = false;
+      setSubmitting(false);
+    }
+  }
 
+  async function placeOrder() {
+    setFormError(null);
+    const { customerSchema, fieldErrors } = await loadValidation();
     const parsed = customerSchema.safeParse(values);
     if (!parsed.success) {
       const errs = fieldErrors(parsed.error);
@@ -130,57 +151,50 @@ export function OrderForm() {
 
     const honeypot = (formRef.current?.elements.namedItem("mri_hp_check") as HTMLInputElement | null)?.value ?? "";
     setSubmitting(true);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...parsed.data,
-          productId: product.id,
-          variantKey: variant.key,
-          quantity,
-          paymentMethod: "cod",
-          idempotencyKey: idempotencyKey.current,
-          attribution: captureAttribution(),
-          company: honeypot,
-          elapsedMs: Date.now() - readyAt.current,
-        }),
-      });
-      const data = await res.json().catch(() => null);
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...parsed.data,
+        productId: product.id,
+        variantKey: variant.key,
+        quantity,
+        paymentMethod: "cod",
+        idempotencyKey: idempotencyKey.current,
+        attribution: captureAttribution(),
+        company: honeypot,
+        elapsedMs: Date.now() - readyAt.current,
+      }),
+    });
+    const data = await res.json().catch(() => null);
 
-      if (res.ok && data?.order) {
-        const order = data.order as OrderConfirmation;
-        // A confirmed order from the live store is a real sale — always report it
-        // (GTM/GA4 "purchase" + Meta Pixel "Purchase"), deduped per order number.
-        trackPurchase(order);
-        try {
-          sessionStorage.setItem(
-            LAST_ORDER_KEY,
-            JSON.stringify({ orderNumber: order.orderNumber, token: order.accessToken, at: Date.now() }),
-          );
-        } catch {}
-        idempotencyKey.current = newKey();
-        setConfirmation(order);
-        return;
-      }
-
-      if (data?.fields) {
-        setErrors(data.fields);
-        focusFirstError(data.fields);
-      }
-      if (data?.code === "OUT_OF_STOCK" && typeof data.available === "number") applyStock(variant.key, data.available);
-      setFormError(
-        data?.fields
-          ? "লাল চিহ্নিত ঘরগুলো ঠিক করে আবার চেষ্টা করুন।"
-          : (data?.error ?? "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"),
-      );
-      requestAnimationFrame(() => errorRef.current?.focus());
-    } catch {
-      setFormError("নেটওয়ার্ক সমস্যা — ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন। একই অর্ডার দুইবার হবে না।");
-      requestAnimationFrame(() => errorRef.current?.focus());
-    } finally {
-      setSubmitting(false);
+    if (res.ok && data?.order) {
+      const order = data.order as OrderConfirmation;
+      // A confirmed order from the live store is a real sale — always report it
+      // (GTM/GA4 "purchase" + Meta Pixel "Purchase"), deduped per order number.
+      trackPurchase(order);
+      try {
+        sessionStorage.setItem(
+          LAST_ORDER_KEY,
+          JSON.stringify({ orderNumber: order.orderNumber, token: order.accessToken, at: Date.now() }),
+        );
+      } catch {}
+      idempotencyKey.current = newKey();
+      setConfirmation(order);
+      return;
     }
+
+    if (data?.fields) {
+      setErrors(data.fields);
+      focusFirstError(data.fields);
+    }
+    if (data?.code === "OUT_OF_STOCK" && typeof data.available === "number") applyStock(variant.key, data.available);
+    setFormError(
+      data?.fields
+        ? TEXT_DEFAULTS.errFixAndRetry
+        : (data?.error ?? TEXT_DEFAULTS.errUnknown),
+    );
+    requestAnimationFrame(() => errorRef.current?.focus());
   }
 
   if (confirmation) {
@@ -206,6 +220,7 @@ export function OrderForm() {
         ref={formRef}
         onSubmit={onSubmit}
         onFocusCapture={() => {
+          loadValidation().catch(() => {});
           // Open the server's database connection while the customer is still typing,
           // so "Place order" doesn't wait for a cold connection.
           if (!warmedUp.current && connected) {
@@ -223,20 +238,18 @@ export function OrderForm() {
         {!connected ? (
           <div className="mb-6 flex gap-3 rounded-[var(--radius-sm)] bg-offer-soft px-4 py-3 text-sm text-graphite">
             <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-offer" />
-            <p>
-              এই পেজটি এখন শুধু দেখার জন্য — এখান থেকে অর্ডার করা যাবে না। অর্ডার করতে আমাদের কল করুন।
-            </p>
+            <p>{t("formOffline")}</p>
           </div>
         ) : null}
 
         <fieldset className="grid gap-5" disabled={submitting}>
           <legend className="mb-5 flex items-center gap-3 text-lg font-bold text-ink">
             <span className="num grid size-8 place-items-center rounded-full bg-ink text-sm text-champagne-light">১</span>
-            আপনার তথ্য
+            {t("formStep1")}
           </legend>
           <TextField
-            label="আপনার নাম"
-            placeholder="যেমন: মোঃ রহিম"
+            label={t("formName")}
+            placeholder={t("formNamePlaceholder")}
             name="name"
             autoComplete="name"
             value={values.name}
@@ -246,17 +259,17 @@ export function OrderForm() {
             maxLength={80}
           />
           <TextField
-            label="মোবাইল নম্বর"
+            label={t("formPhone")}
             name="phone"
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            placeholder="যেমন: ০১৭১২৩৪৫৬৭৮"
+            placeholder={t("formPhonePlaceholder")}
             value={values.phone}
             onChange={set("phone")}
             onBlur={() => values.phone && validateField("phone")}
             error={errors.phone}
-            hint="অর্ডার কনফার্ম করতে এই নম্বরে কল করা হবে।"
+            hint={t("formPhoneHint")}
             maxLength={20}
           />
         </fieldset>
@@ -264,13 +277,13 @@ export function OrderForm() {
         <fieldset className="mt-8 grid gap-5" disabled={submitting}>
           <legend className="mb-5 flex items-center gap-3 text-lg font-bold text-ink">
             <span className="num grid size-8 place-items-center rounded-full bg-ink text-sm text-champagne-light">২</span>
-            ডেলিভারি ঠিকানা
+            {t("formStep2")}
           </legend>
           <TextArea
-            label="সম্পূর্ণ ঠিকানা"
+            label={t("formAddress")}
             name="address"
             autoComplete="street-address"
-            placeholder="বাসা নং, রোড, এলাকা, থানা"
+            placeholder={t("formAddressPlaceholder")}
             rows={3}
             value={values.address}
             onChange={set("address")}
@@ -279,8 +292,8 @@ export function OrderForm() {
             maxLength={300}
           />
           <TextField
-            label="জেলা / শহর"
-            placeholder="যেমন: ঢাকা"
+            label={t("formCity")}
+            placeholder={t("formCityPlaceholder")}
             name="city"
             autoComplete="address-level2"
             value={values.city}
@@ -292,11 +305,11 @@ export function OrderForm() {
 
           <div role="radiogroup" aria-labelledby="zone-label" aria-describedby={errors.zoneId ? "zoneId-error" : undefined}>
             <p id="zone-label" className="mb-2 text-[0.95rem] font-semibold text-graphite">
-              ডেলিভারি এলাকা
+              {t("formZone")}
             </p>
             {noZones ? (
               <p className="rounded-[var(--radius-sm)] border border-rule bg-porcelain px-4 py-3 text-sm text-graphite">
-                ডেলিভারি এলাকা এখনো যোগ করা হয়নি। অর্ডার করতে আমাদের কল করুন।
+                {t("formNoZones")}
               </p>
             ) : (
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -321,7 +334,7 @@ export function OrderForm() {
                           {z.description ? <span className="block text-xs text-mist">{z.description}</span> : null}
                         </span>
                       </span>
-                      <span className="num text-base font-bold text-champagne-ink">{z.fee === 0 ? "ফ্রি" : money(z.fee)}</span>
+                      <span className="num text-base font-bold text-champagne-ink">{z.fee === 0 ? t("free") : money(z.fee)}</span>
                       <input
                         type="radio"
                         name="zoneId"
@@ -340,17 +353,17 @@ export function OrderForm() {
             )}
             {errors.zoneId ? (
               <p id="zoneId-error" className="mt-1.5 text-[0.8rem] text-danger">
-                {errors.zoneId}
+                {errorText(settings.texts, errors.zoneId)}
               </p>
             ) : null}
           </div>
 
           <TextArea
-            label="অতিরিক্ত নোট"
+            label={t("formNote")}
             name="note"
             optional
             rows={2}
-            placeholder="ডেলিভারির নির্দেশনা, কখন কল করবেন…"
+            placeholder={t("formNotePlaceholder")}
             value={values.note}
             onChange={set("note")}
             error={errors.note}
@@ -361,22 +374,22 @@ export function OrderForm() {
         <fieldset className="mt-8" disabled={submitting}>
           <legend className="mb-5 flex items-center gap-3 text-lg font-bold text-ink">
             <span className="num grid size-8 place-items-center rounded-full bg-ink text-sm text-champagne-light">৩</span>
-            টাকা পরিশোধ
+            {t("formStep3")}
           </legend>
           {paymentAvailable ? (
             <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-champagne bg-champagne-soft px-4 py-4">
               <span className="flex items-center gap-3">
                 <Icon name="cash" className="text-champagne-ink" />
                 <span>
-                  <span className="block text-[0.95rem] font-bold text-ink">হাতে পেয়ে টাকা দিন</span>
-                  <span className="block text-sm text-graphite">আগে কোনো টাকা লাগবে না। ঘড়ি হাতে পেয়ে কুরিয়ারকে টাকা দিন।</span>
+                  <span className="block text-[0.95rem] font-bold text-ink">{t("formCodTitle")}</span>
+                  {t("formCodText") ? <span className="block text-sm text-graphite">{t("formCodText")}</span> : null}
                 </span>
               </span>
               <Icon name="check" size={20} strokeWidth={2.5} className="text-champagne-ink" />
             </div>
           ) : (
             <p className="rounded-[var(--radius-sm)] border border-rule bg-porcelain px-4 py-3 text-sm text-graphite">
-              এই মুহূর্তে অনলাইনে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে আমাদের কল করুন।
+              {t("formPaymentOff")}
             </p>
           )}
         </fieldset>
@@ -408,8 +421,8 @@ export function OrderForm() {
                 <Icon name="cash" size={24} className="text-champagne-ink" />
               </span>
               <div>
-                <p className="text-lg font-bold text-ink">আপনার অর্ডার প্রসেস হচ্ছে…</p>
-                <p className="mt-1 text-sm text-graphite">অনুগ্রহ করে পেজটি বন্ধ করবেন না বা আবার চাপবেন না।</p>
+                <p className="text-lg font-bold text-ink">{t("formProcessingTitle")}</p>
+                {t("formProcessingText") ? <p className="mt-1 text-sm text-graphite">{t("formProcessingText")}</p> : null}
               </div>
             </div>
           </div>
@@ -423,7 +436,7 @@ export function OrderForm() {
             className="mt-8 flex gap-3 rounded-[var(--radius-sm)] border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger outline-none"
           >
             <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-            <p>{formError}</p>
+            <p>{errorText(settings.texts, formError)}</p>
           </div>
         ) : null}
 
@@ -433,64 +446,64 @@ export function OrderForm() {
             size="lg"
             className="w-full whitespace-normal text-xl"
             loading={submitting}
-            loadingLabel="অর্ডার হচ্ছে…"
+            loadingLabel={t("formSubmitting")}
             disabled={soldOut || noZones || !paymentAvailable}
           >
-            {soldOut ? "এই রঙটি স্টকে নেই" : `অর্ডার কনফার্ম করুন · ${money(preview.total)}`}
+            {soldOut ? t("formSubmitSoldOut") : t("formSubmit", { total: money(preview.total) })}
           </Button>
           <p id="order-form-note" className="mt-3 text-center text-xs leading-relaxed text-mist">
-            অর্ডারের পর আমরা ফোন করে কনফার্ম করব।
-            {settings.policies.privacy ? " আপনার তথ্য শুধু অর্ডার ও ডেলিভারির জন্য ব্যবহার করা হবে।" : null}
+            {[t("formAfterNote"), settings.policies.privacy ? t("formPrivacyNote") : ""].filter(Boolean).join(" ")}
           </p>
         </div>
       </form>
 
-      <aside className="order-first lg:order-none lg:col-span-5" aria-label="অর্ডার সারাংশ">
+      <aside className="order-first lg:order-none lg:col-span-5" aria-label={t("a11ySummary")}>
         <div className="lg:sticky lg:top-[calc(var(--header-h)+24px)]">
           <div className="rounded-[var(--radius-md)] border border-rule bg-white p-5 shadow-soft sm:p-7">
-            <p className="text-lg font-bold text-ink">আপনার অর্ডার</p>
+            <p className="text-lg font-bold text-ink">{t("summaryTitle")}</p>
             <div className="mt-5 flex gap-4">
               <div className="paper relative h-24 w-20 shrink-0 overflow-hidden rounded-[var(--radius-sm)] ring-1 ring-rule-soft">
                 {(variant.images[0] ?? product.images[0]) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={(variant.images[0] ?? product.images[0])!.url}
                     alt=""
-                    className="h-full w-full object-cover"
-                    loading="lazy"
+                    fill
+                    sizes="80px"
+                    unoptimized={/\.svg($|\?)/i.test((variant.images[0] ?? product.images[0])!.url)}
+                    className="object-cover"
                   />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xl font-bold leading-tight text-ink">{product.title}</p>
-                <p className="mt-1 text-sm text-graphite">রঙ: {variant.name}</p>
+                <p className="mt-1 text-sm text-graphite">{t("colourLabel")} {variant.name}</p>
               </div>
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-rule-soft pt-5">
-              <span className="text-[0.95rem] font-semibold text-graphite">পরিমাণ</span>
+              <span className="text-[0.95rem] font-semibold text-graphite">{t("quantityLabel")}</span>
               <QuantityStepper id="order-qty" />
             </div>
 
             <dl className="num mt-5 space-y-3 border-t border-rule-soft pt-5 text-sm">
               <div className="flex justify-between">
                 <dt className="text-graphite">
-                  পণ্যের দাম <span className="text-mist">({bn(quantity)} × {money(unitPrice)})</span>
+                  {t("summaryPrice")} <span className="text-mist">({bn(quantity)} × {money(unitPrice)})</span>
                 </dt>
                 <dd className="text-ink">{money(preview.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-graphite">ডেলিভারি চার্জ{zone ? <span className="text-mist"> · {zone.label}</span> : null}</dt>
-                <dd className="text-ink">{zone ? (zone.fee === 0 ? "ফ্রি" : money(zone.fee)) : "এলাকা বাছাই করুন"}</dd>
+                <dt className="text-graphite">{t("summaryDelivery")}{zone ? <span className="text-mist"> · {zone.label}</span> : null}</dt>
+                <dd className="text-ink">{zone ? (zone.fee === 0 ? t("free") : money(zone.fee)) : t("summaryChooseZone")}</dd>
               </div>
               {preview.discount > 0 ? (
                 <div className="flex justify-between">
-                  <dt className="text-graphite">ছাড়</dt>
+                  <dt className="text-graphite">{t("summaryDiscount")}</dt>
                   <dd className="text-success">−{money(preview.discount)}</dd>
                 </div>
               ) : null}
               <div className="flex items-baseline justify-between border-t border-rule pt-4">
-                <dt className="text-base font-bold text-ink">সর্বমোট</dt>
+                <dt className="text-base font-bold text-ink">{t("summaryTotal")}</dt>
                 <dd className="text-3xl font-extrabold text-ink" aria-live="polite">
                   {money(preview.total)}
                 </dd>

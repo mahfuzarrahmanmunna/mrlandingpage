@@ -16,10 +16,11 @@ import { bnMoney } from "@/lib/format";
 import { langOf } from "@/lib/lang";
 
 export function Hero() {
-  const { product, settings, variant, quantity, subtotal } = useStorefront();
+  const { product, settings, variant, quantity, subtotal, t } = useStorefront();
   const title = settings.hero.headline || product.title;
   const soldOut = variant.stock < 1;
   const zones = settings.shippingZones;
+  const codLine = settings.codEnabled ? t("heroCod") : "";
   const money = (n: number) => bnMoney(n, settings.currency);
 
   return (
@@ -70,12 +71,12 @@ export function Hero() {
               <div id="hero-cta" className="mt-5 grid gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="text-[0.95rem] text-graphite">পরিমাণ</span>
+                    <span className="text-[0.95rem] text-graphite">{t("quantityLabel")}</span>
                     <QuantityStepper id="hero-qty" />
                   </div>
                   {quantity > 1 && !soldOut ? (
                     <span className="num text-[0.95rem] text-graphite">
-                      মোট: <span className="text-lg font-bold text-ink">{money(subtotal)}</span>
+                      {t("runningTotal")} <span className="text-lg font-bold text-ink">{money(subtotal)}</span>
                     </span>
                   ) : null}
                 </div>
@@ -86,19 +87,19 @@ export function Hero() {
                   className="mt-1 w-full text-xl"
                   icon={soldOut ? undefined : <Icon name="cash" size={22} />}
                 >
-                  {soldOut ? "স্টক শেষ" : "এখনই অর্ডার করুন"}
+                  {t(soldOut ? "soldOut" : "heroOrder")}
                 </Button>
                 <ContactActions />
               </div>
             </div>
 
             {/* Delivery & payment at a glance */}
-            {zones.length || settings.codEnabled ? (
+            {zones.length || codLine ? (
               <div className="grid gap-3 border-t border-rule-soft bg-linen/70 px-4 py-4 sm:px-6">
-                {settings.codEnabled ? (
+                {codLine ? (
                   <p className="flex items-center gap-3 text-[0.95rem] font-semibold text-ink">
                     <Icon name="cash" size={20} className="shrink-0 text-champagne-ink" />
-                    আগে টাকা লাগবে না — ঘড়ি হাতে পেয়ে টাকা দিন
+                    {codLine}
                   </p>
                 ) : null}
                 {zones.length ? (
@@ -107,8 +108,8 @@ export function Hero() {
                     <ul className="grid gap-0.5">
                       {zones.map((z) => (
                         <li key={z.id} className="num">
-                          ডেলিভারি <span lang={langOf(z.label)}>({z.label})</span>:{" "}
-                          <span className="font-bold text-ink">{z.fee === 0 ? "ফ্রি" : money(z.fee)}</span>
+                          {t("heroDelivery")} <span lang={langOf(z.label)}>({z.label})</span>:{" "}
+                          <span className="font-bold text-ink">{z.fee === 0 ? t("free") : money(z.fee)}</span>
                         </li>
                       ))}
                     </ul>
@@ -129,13 +130,15 @@ export function Hero() {
             </ul>
           ) : null}
 
-          <a
-            href="#details"
-            className="mt-6 inline-flex items-center gap-2 self-start text-[0.95rem] font-semibold text-ink underline decoration-champagne decoration-1 underline-offset-[6px] transition hover:decoration-2"
-          >
-            সব বৈশিষ্ট্য দেখুন
-            <Icon name="arrow-right" size={14} className="rotate-90" />
-          </a>
+          {t("heroDetailsLink") ? (
+            <a
+              href="#details"
+              className="mt-6 inline-flex items-center gap-2 self-start text-[0.95rem] font-semibold text-ink underline decoration-champagne decoration-1 underline-offset-[6px] transition hover:decoration-2"
+            >
+              {t("heroDetailsLink")}
+              <Icon name="arrow-right" size={14} className="rotate-90" />
+            </a>
+          ) : null}
         </div>
       </div>
     </section>

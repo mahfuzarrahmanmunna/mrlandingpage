@@ -10,7 +10,7 @@
  * water resistance, return policy, testimonials, ratings, announcement.
  */
 import type { PublicProduct, PublicSettings } from "./types";
-import { CONTACT_NUMBER } from "./contact";
+import { CONTACT_NUMBER, MESSENGER_URL } from "./contact";
 
 const img = (file: string, alt: string) => ({
   url: `/images/${file}`,
@@ -134,7 +134,7 @@ export const demoSettings: PublicSettings = {
     subheadline: "অর্ডার করুন ঘরে বসে — ঘড়ি হাতে পেয়ে তারপর টাকা দিন।",
   },
   currency: { code: "BDT", symbol: "৳" },
-  contact: { phone: CONTACT_NUMBER, whatsapp: CONTACT_NUMBER },
+  contact: { phone: CONTACT_NUMBER, whatsapp: CONTACT_NUMBER, messenger: MESSENGER_URL },
   social: {},
   trustHighlights: [
     { icon: "cash", title: "আগে টাকা লাগবে না", text: "ঘড়ি হাতে পেয়ে তারপর টাকা দিন।" },
@@ -169,4 +169,5 @@ export const demoSettings: PublicSettings = {
   show3DPreview: true,
   whatsappMessage: "আসসালামু আলাইকুম, আমি {product} ({variant}) — {quantity}টি অর্ডার করতে চাই।",
   maxQuantityPerOrder: 5,
+  texts: {},
 };

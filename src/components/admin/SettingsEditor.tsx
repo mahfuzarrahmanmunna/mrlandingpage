@@ -1,51 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { ImageField } from "./ImageUpload";
 import { ListEditor } from "./ListEditor";
 import { SaveBar } from "./SaveBar";
-import { ICONS, type HighlightRow, type SettingsForm } from "./settings-form";
+import type { SettingsForm } from "./settings-form";
 import { AdminField, Card, inputCls } from "./ui";
 import { useAdminRequest } from "./useAdminSave";
-
-function HighlightList({ items, onChange, max, addLabel }: { items: HighlightRow[]; onChange: (v: HighlightRow[]) => void; max: number; addLabel: string }) {
-  return (
-    <ListEditor
-      items={items}
-      onChange={onChange}
-      max={max}
-      addLabel={addLabel}
-      empty="None yet — this section is hidden on the storefront until you add verified items."
-      create={(): HighlightRow => ({ icon: "spark", title: "", text: "" })}
-      render={(h, update) => (
-        <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-          <AdminField label="Icon">
-            <select className={inputCls} value={h.icon} onChange={(e) => update({ icon: e.target.value as HighlightRow["icon"] })}>
-              {ICONS.map((i) => (
-                <option key={i} value={i}>
-                  {i}
-                </option>
-              ))}
-            </select>
-          </AdminField>
-          <AdminField label="Title">
-            <input className={inputCls} value={h.title} onChange={(e) => update({ title: e.target.value })} />
-          </AdminField>
-          <AdminField label="Text" className="sm:col-span-2">
-            <input className={inputCls} value={h.text} onChange={(e) => update({ text: e.target.value })} />
-          </AdminField>
-        </div>
-      )}
-    />
-  );
-}
 
 export function SettingsEditor({ initial }: { initial: SettingsForm }) {
   const [form, setForm] = useState<SettingsForm>(initial);
   const { send, saving, errors, message } = useAdminRequest();
+  const [uploads, setUploads] = useState(0);
   const set = <K extends keyof SettingsForm>(k: K, v: SettingsForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const nested =
-    <K extends "hero" | "currency" | "contact" | "social" | "policies">(k: K, field: keyof SettingsForm[K]) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    <K extends "currency" | "contact" | "social">(k: K, field: keyof SettingsForm[K]) =>
+    (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((f) => ({ ...f, [k]: { ...f[k], [field]: e.target.value } }));
   const err = (k: string) => errors[k];
   const listErrors = (prefix: string) =>
@@ -62,35 +33,32 @@ export function SettingsEditor({ initial }: { initial: SettingsForm }) {
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
+        if (uploads) return;
         await send("/api/admin/settings", "PUT", form, "Settings saved. The storefront has been refreshed.");
       }}
       className="grid gap-6"
     >
+      <p className="text-sm text-graphite">
+        Headings, buttons, highlights, testimonials, policies and all other page text are under{" "}
+        <Link href="/admin/home" className="font-semibold text-ink underline underline-offset-4">
+          Home page
+        </Link>
+        .
+      </p>
+
       <Card title="Brand">
         <div className="grid gap-4 sm:grid-cols-2">
           <AdminField label="Brand name" error={err("brandName")}>
             <input className={inputCls} value={form.brandName} onChange={(e) => set("brandName", e.target.value)} />
           </AdminField>
-          <AdminField label="Logo URL (optional)" error={err("logoUrl")} hint="Leave empty to use the typographic wordmark.">
-            <input className={inputCls} value={form.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} />
-          </AdminField>
-          <AdminField label="Announcement line (optional)" error={err("announcement")} hint="Only publish verified claims." className="sm:col-span-2">
-            <input className={inputCls} value={form.announcement} onChange={(e) => set("announcement", e.target.value)} />
-          </AdminField>
-        </div>
-      </Card>
-
-      <Card title="Hero copy">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <AdminField label="Eyebrow" error={err("hero.eyebrow")}>
-            <input className={inputCls} value={form.hero.eyebrow} onChange={nested("hero", "eyebrow")} />
-          </AdminField>
-          <AdminField label="Headline (defaults to product title)" error={err("hero.headline")}>
-            <input className={inputCls} value={form.hero.headline} onChange={nested("hero", "headline")} />
-          </AdminField>
-          <AdminField label="Sub-headline" error={err("hero.subheadline")} className="sm:col-span-2">
-            <input className={inputCls} value={form.hero.subheadline} onChange={nested("hero", "subheadline")} />
-          </AdminField>
+          <ImageField
+            label="Logo (optional)"
+            value={form.logoUrl}
+            onChange={(url) => set("logoUrl", url)}
+            onBusy={(delta) => setUploads((n) => n + delta)}
+            error={err("logoUrl")}
+            hint="Leave empty to use the typographic wordmark."
+          />
         </div>
       </Card>
 
@@ -107,6 +75,9 @@ export function SettingsEditor({ initial }: { initial: SettingsForm }) {
           </AdminField>
           <AdminField label="Business hours" error={err("contact.hours")}>
             <input className={inputCls} value={form.contact.hours} onChange={nested("contact", "hours")} />
+          </AdminField>
+          <AdminField label="Messenger chat link" error={err("contact.messenger")} hint="Floating Messenger button; leave empty to hide it." className="sm:col-span-2">
+            <input className={inputCls} value={form.contact.messenger} onChange={nested("contact", "messenger")} placeholder="https://" />
           </AdminField>
           <AdminField label="Address" error={err("contact.address")} className="sm:col-span-2">
             <input className={inputCls} value={form.contact.address} onChange={nested("contact", "address")} />
@@ -194,62 +165,7 @@ export function SettingsEditor({ initial }: { initial: SettingsForm }) {
         </div>
       </Card>
 
-      <Card title="Trust highlights (below the hero)">
-        <HighlightList items={form.trustHighlights} onChange={(v) => set("trustHighlights", v)} max={6} addLabel="Add highlight" />
-        {listErrors("trustHighlights")}
-      </Card>
-
-      <Card title="Why choose us">
-        <HighlightList items={form.whyChoose} onChange={(v) => set("whyChoose", v)} max={8} addLabel="Add reason" />
-        {listErrors("whyChoose")}
-      </Card>
-
-      <Card title="Testimonials — real customers only; unapproved ones are never shown">
-        <ListEditor
-          items={form.testimonials}
-          onChange={(v) => set("testimonials", v)}
-          max={20}
-          addLabel="Add testimonial"
-          create={() => ({ name: "", location: "", text: "", approved: false })}
-          render={(t, update) => (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <AdminField label="Customer name">
-                <input className={inputCls} value={t.name} onChange={(e) => update({ name: e.target.value })} />
-              </AdminField>
-              <AdminField label="Location">
-                <input className={inputCls} value={t.location} onChange={(e) => update({ location: e.target.value })} />
-              </AdminField>
-              <AdminField label="Testimonial" className="sm:col-span-2">
-                <textarea rows={2} className={inputCls} value={t.text} onChange={(e) => update({ text: e.target.value })} />
-              </AdminField>
-              <label className="flex items-center gap-2 text-sm text-graphite">
-                <input type="checkbox" checked={t.approved} onChange={(e) => update({ approved: e.target.checked })} />
-                Approved by the customer for publication
-              </label>
-            </div>
-          )}
-        />
-        {listErrors("testimonials")}
-      </Card>
-
-      <Card title="Policies (shown in the footer when filled in)">
-        <div className="grid gap-4">
-          {(
-            [
-              ["shipping", "Delivery policy"],
-              ["returns", "Returns & exchanges"],
-              ["warranty", "Warranty"],
-              ["privacy", "Privacy notice"],
-            ] as const
-          ).map(([k, label]) => (
-            <AdminField key={k} label={label} error={err(`policies.${k}`)}>
-              <textarea rows={4} className={inputCls} value={form.policies[k]} onChange={nested("policies", k)} />
-            </AdminField>
-          ))}
-        </div>
-      </Card>
-
-      <SaveBar saving={saving} message={message} label="Save settings" />
+      <SaveBar saving={saving} uploading={uploads > 0} message={message} label="Save settings" />
     </form>
   );
 }

@@ -1,6 +1,7 @@
-import { CONTACT_NUMBER } from "@/lib/contact";
+import { CONTACT_NUMBER, MESSENGER_URL } from "@/lib/contact";
 import type { ProductDoc } from "@/lib/models/Product";
 import type { SiteSettingsDoc } from "@/lib/models/SiteSettings";
+import { toSiteTexts } from "@/lib/site-text";
 import type {
   Highlight,
   IconName,
@@ -140,6 +141,8 @@ export function toPublicSettings(doc: Lean<SiteSettingsDoc>): PublicSettings {
       email: opt(doc.contact?.email),
       address: opt(doc.contact?.address),
       hours: opt(doc.contact?.hours),
+      // Never saved → default link; saved empty → button hidden.
+      messenger: opt(doc.contact?.messenger ?? MESSENGER_URL),
     }),
     social: compact({
       facebook: opt(doc.social?.facebook),
@@ -172,5 +175,6 @@ export function toPublicSettings(doc: Lean<SiteSettingsDoc>): PublicSettings {
     show3DPreview: doc.show3DPreview !== false,
     whatsappMessage: doc.whatsappMessage || "আসসালামু আলাইকুম, আমি {product} ({variant}) — {quantity}টি অর্ডার করতে চাই।",
     maxQuantityPerOrder: doc.maxQuantityPerOrder || 5,
+    texts: toSiteTexts(doc.texts),
   };
 }

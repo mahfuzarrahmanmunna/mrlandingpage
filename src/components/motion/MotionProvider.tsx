@@ -4,12 +4,10 @@ import { useEffect } from "react";
 import { scrollToId } from "./scroll";
 
 /**
- * Progressive motion layer.
- *  - Content is fully visible without JS; reveal states only apply once
- *    `html.motion-ready` is set here.
- *  - GSAP, ScrollTrigger and Lenis are dynamically imported after idle.
- *  - Lenis runs only on fine-pointer devices (native scrolling on touch),
- *    is driven by the GSAP ticker, and is torn down on unmount.
+ * Progressive motion layer, started once the browser is idle.
+ *  - Content is fully visible without JS; only elements still below the screen
+ *    are hidden, then revealed with a CSS transition as they scroll in.
+ *  - Lenis is downloaded only on fine-pointer desktops (native scrolling on touch).
  *  - Nothing runs when prefers-reduced-motion is set.
  */
 export function MotionProvider() {
@@ -19,26 +17,33 @@ export function MotionProvider() {
 
     let disposed = false;
     let cleanup: (() => void) | undefined;
-    const root = document.documentElement;
 
-    const start = async () => {
-      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
-      if (disposed) return;
-      gsap.registerPlugin(ScrollTrigger);
-
-      const finePointer = window.matchMedia("(pointer: fine) and (min-width: 1024px)").matches;
-      let lenis: import("lenis").default | null = null;
-      let tick: ((time: number) => void) | null = null;
-
-      if (finePointer) {
-        const { default: Lenis } = await import("lenis");
-        if (disposed) return;
-        lenis = new Lenis({ lerp: 0.11, smoothWheel: true, anchors: false, autoRaf: false });
-        lenis.on("scroll", ScrollTrigger.update);
-        tick = (time: number) => lenis!.raf(time * 1000);
-        gsap.ticker.add(tick);
-        gsap.ticker.lagSmoothing(0);
-        window.__mriLenis = lenis;
+    const start = () => {
+      const waiting = [...document.querySelectorAll<HTMLElement>("[data-reveal]")].filter(
+        (el) => el.getBoundingClientRect().top > window.innerHeight,
+      );
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) continue;
+            const el = target as HTMLElement;
+            observer.unobserve(el);
+            const done = (e: TransitionEvent) => {
+              if (e.target !== el || e.propertyName !== "opacity") return;
+              el.removeEventListener("transitionend", done);
+              el.style.transitionDelay = "";
+              delete el.dataset.revealState;
+            };
+            el.addEventListener("transitionend", done);
+            el.style.transitionDelay = `${Number(el.dataset.revealDelay ?? 0)}s`;
+            el.dataset.revealState = "in";
+          }
+        },
+        { rootMargin: "0px 0px -10% 0px" },
+      );
+      for (const el of waiting) {
+        el.dataset.revealState = "wait";
+        observer.observe(el);
       }
 
       // Anchor links (#order etc.) go through one helper so Lenis/focus work together.
@@ -52,45 +57,16 @@ export function MotionProvider() {
       };
       document.addEventListener("click", onClick);
 
-      root.classList.add("motion-ready");
-
-      const ctx = gsap.context(() => {
-        // Editorial reveals
-        gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
-          const delay = Number(el.dataset.revealDelay ?? 0);
-          gsap.to(el, {
-            opacity: 1,
-            y: 0,
-            duration: 1.1,
-            delay,
-            ease: "expo.out",
-            scrollTrigger: { trigger: el, start: "top 88%", once: true },
-          });
-        });
-
-        // Hero dial ring: slow rotation tied to scroll (transform only)
-        gsap.utils.toArray<HTMLElement>("[data-parallax-rotate]").forEach((el) => {
-          gsap.to(el, {
-            rotate: Number(el.dataset.parallaxRotate ?? 30),
-            ease: "none",
-            scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: 0.6 },
-          });
-        });
-
-        // Gentle image drift for editorial crops
-        gsap.utils.toArray<HTMLElement>("[data-parallax]").forEach((el) => {
-          const amount = Number(el.dataset.parallax ?? 40);
-          gsap.fromTo(
-            el,
-            { yPercent: -amount / 10 },
-            {
-              yPercent: amount / 10,
-              ease: "none",
-              scrollTrigger: { trigger: el.parentElement ?? el, start: "top bottom", end: "bottom top", scrub: true },
-            },
-          );
-        });
-      });
+      let lenis: import("lenis").default | null = null;
+      if (window.matchMedia("(pointer: fine) and (min-width: 1024px)").matches) {
+        import("lenis")
+          .then(({ default: Lenis }) => {
+            if (disposed) return;
+            lenis = new Lenis({ lerp: 0.11, smoothWheel: true, anchors: false, autoRaf: true });
+            window.__mriLenis = lenis;
+          })
+          .catch(() => {});
+      }
 
       // Ensure everything is visible if the user switches reduced motion on mid-session.
       const onReduceChange = () => {
@@ -99,22 +75,18 @@ export function MotionProvider() {
       reduce.addEventListener("change", onReduceChange);
 
       cleanup = () => {
-        ctx.revert();
+        disposed = true;
+        observer.disconnect();
+        waiting.forEach((el) => delete el.dataset.revealState);
         document.removeEventListener("click", onClick);
         reduce.removeEventListener("change", onReduceChange);
-        if (tick) gsap.ticker.remove(tick);
         lenis?.destroy();
         window.__mriLenis = null;
-        root.classList.remove("motion-ready");
-        ScrollTrigger.getAll().forEach((t) => t.kill());
       };
-      if (disposed) cleanup();
     };
 
     const hasIdle = typeof window.requestIdleCallback === "function";
-    const idle = hasIdle
-      ? window.requestIdleCallback(() => void start(), { timeout: 1200 })
-      : globalThis.setTimeout(() => void start(), 300);
+    const idle = hasIdle ? window.requestIdleCallback(start, { timeout: 1200 }) : globalThis.setTimeout(start, 300);
 
     return () => {
       disposed = true;

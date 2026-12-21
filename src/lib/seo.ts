@@ -83,8 +83,18 @@ export function organizationJsonLd(settings: PublicSettings) {
         logo: absoluteUrl(settings.logoUrl || "/icon.svg"),
         ...(settings.contact.email ? { email: settings.contact.email } : {}),
         ...(settings.contact.phone ? { telephone: settings.contact.phone } : {}),
-        ...(settings.contact.address ? { address: settings.contact.address } : {}),
-        ...(isBangladesh(settings) ? { areaServed: { "@type": "Country", name: "বাংলাদেশ" } } : {}),
+        ...(settings.contact.address
+          ? {
+              address: {
+                "@type": "PostalAddress",
+                streetAddress: settings.contact.address,
+                ...(isBangladesh(settings) ? { addressCountry: "BD" } : {}),
+              },
+            }
+          : {}),
+        ...(isBangladesh(settings)
+          ? { areaServed: { "@type": "Country", name: "Bangladesh", alternateName: "বাংলাদেশ", identifier: "BD" } }
+          : {}),
         ...(settings.contact.phone || settings.contact.email
           ? {
               contactPoint: {
@@ -105,6 +115,7 @@ export function organizationJsonLd(settings: PublicSettings) {
         url: `${base}/`,
         inLanguage: "bn-BD",
         publisher: { "@id": ORG_ID() },
+        ...(isBangladesh(settings) ? { audience: { "@type": "Audience", geographicArea: { "@type": "Country", name: "Bangladesh" } } } : {}),
       },
     ],
   };
@@ -159,6 +170,18 @@ export function productJsonLd(product: PublicProduct, settings: PublicSettings) 
         }
       : undefined;
 
+  // Delivery fee per active zone (e.g. inside / outside Dhaka) for Google's shipping rich results.
+  const shippingDetails = isBangladesh(settings)
+    ? settings.shippingZones
+        .filter((z) => z.active)
+        .map((z) => ({
+          "@type": "OfferShippingDetails",
+          shippingLabel: z.label,
+          shippingRate: { "@type": "MonetaryAmount", value: z.fee, currency: settings.currency.code },
+          shippingDestination: { "@type": "DefinedRegion", addressCountry: "BD" },
+        }))
+    : [];
+
   const variants = product.variants.map((v) => {
     const images = v.images.filter((i) => !i.placeholder).map((i) => absoluteUrl(i.url));
     return {
@@ -177,6 +200,7 @@ export function productJsonLd(product: PublicProduct, settings: PublicSettings) 
         itemCondition: "https://schema.org/NewCondition",
         seller: { "@id": ORG_ID() },
         ...(settings.codEnabled ? { acceptedPaymentMethod: "https://schema.org/COD" } : {}),
+        ...(shippingDetails.length ? { shippingDetails } : {}),
       },
     };
   });
