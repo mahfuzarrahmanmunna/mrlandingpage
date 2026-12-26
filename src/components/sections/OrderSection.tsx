@@ -9,8 +9,8 @@ export function OrderSection({ t }: { t: TextFn }) {
   return (
     <section id="order" aria-labelledby="order-title" className="relative scroll-mt-[var(--header-h)] border-t border-rule bg-linen">
       <div className="mx-auto w-full max-w-[1200px] px-4 py-16 sm:px-8 lg:px-10 lg:py-24">
-        <div className="mx-auto mb-8 max-w-2xl text-center lg:mb-12">
-          {t("orderEyebrow") ? <p className="eyebrow">{t("orderEyebrow")}</p> : null}
+        <div className="mx-auto mb-8 max-w-2xl 4xl text-center lg:mb-12">
+          {t("orderEyebrow") ? <p className="eyebrow md:text-4xl text-2xl">{t("orderEyebrow")}</p> : null}
           {/* <h2 id="order-title" className="h-section mt-4 text-ink">
             <RichText text={t("orderTitle")} />
           </h2> */}

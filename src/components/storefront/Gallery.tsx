@@ -61,8 +61,8 @@ export function Gallery() {
 
   // The selected colour's lead photo first, then the lead photo of every other
   // colour so the slider shows the whole range, and the selected colour's
-  // remaining photos (specs, water-resistance guide) last. `from` marks the
-  // other-colour extras.
+  // remaining photos (specs, water-resistance guide), then any product photo not
+  // shown yet. `from` marks the other-colour extras.
   const images = useMemo(() => {
     const own = variantImages.map((img) => ({ ...img, from: undefined as PublicVariant | undefined }));
     const seen = new Set(own.map((img) => img.url));
@@ -72,8 +72,9 @@ export function Gallery() {
       seen.add(lead.url);
       return [{ ...lead, from: v }];
     });
-    return [...own.slice(0, 1), ...others, ...own.slice(1)];
-  }, [variantImages, product.variants, variant.key]);
+    const rest = product.images.filter((img) => !seen.has(img.url)).map((img) => ({ ...img, from: undefined }));
+    return [...own.slice(0, 1), ...others, ...own.slice(1), ...rest];
+  }, [variantImages, product.variants, product.images, variant.key]);
 
   // Reset to the first photo whenever the variant (and so the image set) changes.
   const [lastVariant, setLastVariant] = useState(variant.key);
@@ -184,7 +185,8 @@ export function Gallery() {
                   src={img.url}
                   alt={img.alt}
                   fill
-                  sizes="(min-width: 640px) 580px, 92vw"
+                  // 70vw, not the real 92vw: 3x phone screens then get the 828px file, which still looks sharp.
+                  sizes="(min-width: 640px) 580px, 70vw"
                   loading="eager"
                   fetchPriority={i === 0 ? "high" : "low"}
                   unoptimized={isSvg(img.url)}

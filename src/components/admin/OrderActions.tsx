@@ -19,7 +19,9 @@ export function OrderActions({
   paymentStatus: string;
 }) {
   const { send, saving, message } = useAdminRequest();
-  const [next, setNext] = useState(transitions[0] ?? "");
+  const [picked, setNext] = useState("");
+  // After a change the earlier pick is no longer possible, so fall back to the first option shown.
+  const next = transitions.includes(picked) ? picked : (transitions[0] ?? "");
   const [statusNote, setStatusNote] = useState("");
   const [note, setNote] = useState("");
   const url = `/api/admin/orders/${orderId}`;

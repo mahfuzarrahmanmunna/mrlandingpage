@@ -32,6 +32,8 @@ const variantSchema = z
     price: money,
     compareAtPrice: optMoney,
     stock: z.coerce.number().int().min(0).max(100_000),
+    /** Stock the editor loaded; equal to `stock` when the admin did not touch it. Never stored. */
+    stockBase: z.number().int().min(0).nullish(),
     swatch: z
       .string()
       .trim()

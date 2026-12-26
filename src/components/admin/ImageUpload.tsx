@@ -7,25 +7,37 @@ import { ListEditor } from "./ListEditor";
 import type { Img } from "./product-form";
 import { AdminField, inputCls } from "./ui";
 
-const MAX_DIMENSION = 2400;
+const MAX_DIMENSION = 2000;
+/** Larger files are shrunk: multi-megabyte originals make the storefront photos time out. */
+const SHRINK_ABOVE_BYTES = 400 * 1024;
 
-/** Shrinks photos that exceed the upload limit; smaller files are sent untouched. */
+/** Shrinks heavy photos in the browser; small files are sent untouched. */
 async function prepare(file: File): Promise<Blob> {
   if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a JPG, PNG, WebP or GIF image.");
-  if (file.size <= MAX_UPLOAD_BYTES) return file;
+  const fits = file.size <= MAX_UPLOAD_BYTES;
+  if (file.size <= SHRINK_ABOVE_BYTES || (fits && file.type === "image/gif")) return file;
   if (file.type === "image/gif") throw new Error("GIF is too large (max 4 MB).");
 
   const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) throw new Error("This image could not be read.");
+  if (!bitmap) {
+    if (fits) return file;
+    throw new Error("This image could not be read.");
+  }
   const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  // Browsers without WebP encoding return a PNG, so JPEG is the fallback.
+  const encode = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.88));
+  // Browsers without WebP encoding return a PNG. JPEG would lose a logo's transparency,
+  // so it is used only for photos that cannot be sent as they are.
+  if (fits) {
+    const webp = await encode("image/webp");
+    return webp && webp.type === "image/webp" && webp.size < file.size ? webp : file;
+  }
   for (const type of ["image/webp", "image/jpeg"]) {
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.88));
+    const blob = await encode(type);
     if (blob && blob.size <= MAX_UPLOAD_BYTES) return blob;
   }
   throw new Error("Image is too large (max 4 MB).");

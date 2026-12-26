@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ImageField } from "./ImageUpload";
+import { fillKeys } from "./keys";
 import { ListEditor } from "./ListEditor";
 import { SaveBar } from "./SaveBar";
 import type { SettingsForm } from "./settings-form";
@@ -34,7 +35,9 @@ export function SettingsEditor({ initial }: { initial: SettingsForm }) {
       onSubmit={async (e) => {
         e.preventDefault();
         if (uploads) return;
-        await send("/api/admin/settings", "PUT", form, "Settings saved. The storefront has been refreshed.");
+        const sent = { ...form, shippingZones: fillKeys(form.shippingZones, "id", (z) => z.label, "zone") };
+        setForm(sent);
+        await send("/api/admin/settings", "PUT", sent, "Settings saved. The storefront has been refreshed.");
       }}
       className="grid gap-6"
     >
@@ -112,16 +115,11 @@ export function SettingsEditor({ initial }: { initial: SettingsForm }) {
                 <input
                   className={inputCls}
                   value={z.label}
-                  onChange={(e) =>
-                    update({
-                      label: e.target.value,
-                      ...(z.id ? {} : { id: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") }),
-                    })
-                  }
+                  onChange={(e) => update({ label: e.target.value })}
                 />
               </AdminField>
               <AdminField label="Id">
-                <input className={inputCls} value={z.id} onChange={(e) => update({ id: e.target.value })} />
+                <input className={inputCls} value={z.id} placeholder="Filled in when you save" onChange={(e) => update({ id: e.target.value })} />
               </AdminField>
               <AdminField label="Fee (৳)">
                 <input inputMode="numeric" className={inputCls} value={z.fee} onChange={(e) => update({ fee: e.target.value })} />

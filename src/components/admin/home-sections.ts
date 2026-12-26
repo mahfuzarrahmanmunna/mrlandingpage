@@ -71,6 +71,7 @@ export const HOME_SECTIONS: HomeSection[] = [
       ["detailsEyebrow", "Small heading"],
       ["detailsTitle", "Heading"],
       ["detailsUses", "“Perfect for” heading"],
+      ["specsTitle", "Specification list heading (empty hides the list)"],
       ["movementTitleQuartz", "Movement title (quartz)"],
       ["movementTitle", "Movement title (other)"],
       ["movementText", "Movement text"],

@@ -104,11 +104,14 @@ bKash):
 
 ### Rendering & revalidation
 - `src/lib/storefront.ts` — `getStorefront()` uses `"use cache"` +
-  `cacheTag("storefront")` + `cacheLife("max")`, so `/` is a static page.
+  `cacheTag("storefront")`, so `/` is a static page.
 - Admin saves call `revalidateTag("storefront", { expire: 0 })` (owner sees the
   change on the next load); orders call `revalidateTag("storefront", "max")`
   (stale-while-revalidate for displayed stock — the server enforces real stock).
-- If the DB is unreachable during a build, preview content is cached for minutes only.
+- `revalidateTag` only reaches the deployment that handled the save. Edits made from localhost,
+  another domain or directly in MongoDB appear within about a minute of the next visits.
+- If the DB is unreachable during a build, preview content is cached for minutes only. On the live
+  site a failed refresh keeps the last good page.
 - Admin pages read the session inside `<Suspense>` (required by Cache
   Components) and are `private, no-store`, `noindex`.
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { siteUrl } from "@/lib/env";
 import { bnMoney } from "@/lib/format";
+import { labelledSpecs } from "@/lib/spec-labels";
 import type { PublicProduct, PublicSettings } from "@/lib/types";
 
 /** Absolute URL for a site-relative path (leaves absolute URLs untouched). */
@@ -132,31 +133,9 @@ export function productJsonLd(product: PublicProduct, settings: PublicSettings) 
   const brand = product.specs.brand ? { "@type": "Brand", name: product.specs.brand } : undefined;
   const description = clip(product.description || product.tagline || seoDescription(product, settings), 5000);
 
-  const specLabels: Partial<Record<keyof PublicProduct["specs"], string>> = {
-    movement: "মেশিন",
-    powerSource: "চলে যেভাবে",
-    caseShape: "ডায়ালের আকার",
-    dialSize: "ডায়ালের মাপ",
-    caseThickness: "পুরুত্ব",
-    caseMaterial: "বডির উপাদান",
-    strapMaterial: "বেল্ট",
-    bandLength: "বেল্টের দৈর্ঘ্য",
-    bandWidth: "বেল্টের চওড়া",
-    clasp: "লক",
-    display: "ডিসপ্লে",
-    calendar: "ক্যালেন্ডার",
-    luminous: "অন্ধকারে জ্বলে",
-    waterResistance: "পানি সহনীয়তা",
-    glass: "কাচ",
-    origin: "তৈরি",
-    warranty: "ওয়ারেন্টি",
-  };
-  const additionalProperty = Object.entries(specLabels)
-    .map(([k, name]) => {
-      const value = product.specs[k as keyof typeof specLabels];
-      return value ? { "@type": "PropertyValue", name, value } : null;
-    })
-    .filter(Boolean);
+  const additionalProperty = labelledSpecs(product.specs)
+    .filter(({ key }) => key !== "brand" && key !== "model")
+    .map(({ label: name, value }) => ({ "@type": "PropertyValue", name, value }));
 
   const video =
     product.videoUrl && product.updatedAt

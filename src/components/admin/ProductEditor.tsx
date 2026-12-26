@@ -2,22 +2,17 @@
 
 import { useState } from "react";
 import { ImageField, ImagesEditor } from "./ImageUpload";
+import { slugify } from "./keys";
 import { ListEditor } from "./ListEditor";
 import { SaveBar } from "./SaveBar";
 import { AdminField, Card, inputCls } from "./ui";
 import { useAdminRequest } from "./useAdminSave";
-import { SPEC_FIELDS, type ProductForm } from "./product-form";
-
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
+import { SPEC_FIELDS, prepareProduct, syncBasePrice, toProductForm, type BasePrice, type ProductForm } from "./product-form";
 
 export function ProductEditor({ initial }: { initial: ProductForm }) {
   const [form, setForm] = useState<ProductForm>(initial);
   const { send, saving, errors, message } = useAdminRequest();
+  const [base, setBase] = useState<BasePrice>(initial);
   const [uploads, setUploads] = useState(0);
   const onBusy = (delta: 1 | -1) => setUploads((n) => n + delta);
   const set = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -26,12 +21,18 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (uploads) return;
-    await send(
-      "/api/admin/product",
-      "PUT",
-      { ...form, highlights: form.highlights.map((h) => h.trim()).filter(Boolean) },
-      "Product saved. The storefront has been refreshed.",
-    );
+    const sent = prepareProduct(form, base);
+    setForm(sent);
+    setBase(sent);
+    const data = await send("/api/admin/product", "PUT", sent, "Product saved. The storefront has been refreshed.");
+    // Show what was stored (e.g. live stock), unless something was edited meanwhile.
+    if (data?.product) setForm((f) => (f === sent ? toProductForm(data.product) : f));
+  }
+
+  /** Runs when a base price field is left, so half-typed numbers never reach the variants. */
+  function commitBase() {
+    setForm(syncBasePrice(form, base));
+    if (String(form.price).trim()) setBase(form);
   }
 
   const variantErrors = Object.entries(errors).filter(([k]) => k.startsWith("variants"));
@@ -75,11 +76,11 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
 
       <Card title="Base price & reference">
         <div className="grid gap-4 sm:grid-cols-3">
-          <AdminField label="Price (৳)" error={err("price")} hint="Variants have their own prices.">
-            <input inputMode="numeric" className={inputCls} value={form.price} onChange={(e) => set("price", e.target.value)} />
+          <AdminField label="Price (৳)" error={err("price")} hint="Variants with the same price change with it.">
+            <input inputMode="numeric" className={inputCls} value={form.price} onChange={(e) => set("price", e.target.value)} onBlur={commitBase} />
           </AdminField>
           <AdminField label="Compare-at price (৳)" error={err("compareAtPrice")} hint="Only if genuinely previously sold at this price.">
-            <input inputMode="numeric" className={inputCls} value={form.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} />
+            <input inputMode="numeric" className={inputCls} value={form.compareAtPrice} onChange={(e) => set("compareAtPrice", e.target.value)} onBlur={commitBase} />
           </AdminField>
           <AdminField label="SKU" error={err("sku")}>
             <input className={inputCls} value={form.sku} onChange={(e) => set("sku", e.target.value)} />
@@ -123,11 +124,9 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
       </Card>
 
       <Card title="Variants, stock & pricing">
-        <div className="mb-4 max-w-xs">
-          <AdminField label="Variant label" hint="e.g. Edition, Colour, Strap">
-            <input className={inputCls} value={form.variantLabel} onChange={(e) => set("variantLabel", e.target.value)} />
-          </AdminField>
-        </div>
+        <p className="mb-4 text-sm text-mist">
+          Customers see and pay these prices. A variant&rsquo;s own photos are shown before the product images.
+        </p>
         <ListEditor
           items={form.variants}
           onChange={(v) => set("variants", v)}
@@ -141,6 +140,7 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
             price: form.price,
             compareAtPrice: "",
             stock: 0,
+            stockBase: null,
             swatch: "",
             images: [],
             active: true,
@@ -153,11 +153,11 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
                   <input
                     className={inputCls}
                     value={v.name}
-                    onChange={(e) => update({ name: e.target.value, ...(v.key ? {} : { key: slugify(e.target.value) }) })}
+                    onChange={(e) => update({ name: e.target.value })}
                   />
                 </AdminField>
                 <AdminField label="Key (URL-safe, unique)" error={errors[`variants.${i}.key`]}>
-                  <input className={inputCls} value={v.key} onChange={(e) => update({ key: e.target.value })} />
+                  <input className={inputCls} value={v.key} placeholder="Filled in when you save" onChange={(e) => update({ key: e.target.value })} />
                 </AdminField>
                 <AdminField label="SKU" error={errors[`variants.${i}.sku`]}>
                   <input className={inputCls} value={v.sku} onChange={(e) => update({ sku: e.target.value })} />
@@ -217,7 +217,7 @@ export function ProductEditor({ initial }: { initial: ProductForm }) {
       </Card>
 
       <Card title="Hero highlights (short, factual)">
-        <AdminField label="One per line (max 8)" hint="e.g. 40 mm case · Quartz movement">
+        <AdminField label="One per line (max 8)" error={Object.entries(errors).find(([k]) => k.startsWith("highlights"))?.[1]} hint="e.g. 40 mm case · Quartz movement">
           <textarea
             rows={4}
             className={inputCls}

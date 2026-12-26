@@ -1,3 +1,5 @@
+import { fillKeys } from "./keys";
+
 /** Shared (server + client) shape for the product editor form. */
 export type Img = { url: string; alt: string; placeholder: boolean };
 export type Variant = {
@@ -7,6 +9,8 @@ export type Variant = {
   price: number | string;
   compareAtPrice: number | string;
   stock: number | string;
+  /** Stock when the form was loaded; null for a new variant. */
+  stockBase: number | null;
   swatch: string;
   images: Img[];
   active: boolean;
@@ -81,6 +85,7 @@ export function toProductForm(p: any | null): ProductForm {
       price: v.price ?? "",
       compareAtPrice: v.compareAtPrice ?? "",
       stock: v.stock ?? 0,
+      stockBase: v.stock ?? 0,
       swatch: v.swatch ?? "",
       images: imgs(v.images),
       active: v.active !== false,
@@ -93,3 +98,31 @@ export function toProductForm(p: any | null): ProductForm {
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+export type BasePrice = Pick<ProductForm, "price" | "compareAtPrice">;
+
+/** Customers pay the variant prices, so variants still on the old base price follow a new one. */
+export function syncBasePrice(form: ProductForm, old: BasePrice): ProductForm {
+  const same = (a: number | string, b: number | string) => String(a).trim() === String(b).trim();
+  const price = String(form.price).trim() && !same(form.price, old.price);
+  const compare = !same(form.compareAtPrice, old.compareAtPrice);
+  if (!price && !compare) return form;
+  return {
+    ...form,
+    variants: form.variants.map((v) => ({
+      ...v,
+      ...(price && same(v.price, old.price) ? { price: form.price } : {}),
+      ...(compare && same(v.compareAtPrice, old.compareAtPrice) ? { compareAtPrice: form.compareAtPrice } : {}),
+    })),
+  };
+}
+
+/** The form as it is sent to the server. */
+export function prepareProduct(form: ProductForm, old: BasePrice): ProductForm {
+  const synced = syncBasePrice(form, old);
+  return {
+    ...synced,
+    variants: fillKeys(synced.variants, "key", (v) => v.name, "variant"),
+    highlights: synced.highlights.map((h) => h.trim()).filter(Boolean),
+  };
+}

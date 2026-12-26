@@ -175,7 +175,7 @@ export function ContactActions({ compact = false }: { compact?: boolean }) {
           external
           variant="ghost"
           size={compact ? "sm" : "md"}
-          className="min-w-0 border-[#25d366] bg-[#25d366] px-3 text-white hover:border-[#1ebe5b] hover:bg-[#1ebe5b] hover:text-white"
+          className="min-w-0 border-[#25d366]! bg-[#25d366]! px-3 text-white! hover:border-[#1ebe5b]! hover:bg-[#1ebe5b]!"
           onClick={() => trackEvent("contact", { contact_method: "whatsapp" })}
           icon={<Icon name="whatsapp" size={18} />}
           aria-label={t("a11yWhatsappOrder")}

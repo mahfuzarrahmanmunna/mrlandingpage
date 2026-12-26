@@ -26,7 +26,9 @@ export function useAdminRequest() {
       }
       if (!res.ok) {
         setErrors(data?.fields ?? {});
-        setMessage({ tone: "error", text: data?.error ?? "Could not save." });
+        // Name the first problem: its field may be far away, or inside a collapsed section.
+        const [first] = Object.entries<string>(data?.fields ?? {});
+        setMessage({ tone: "error", text: [data?.error ?? "Could not save.", first && `${first[0]}: ${first[1]}`].filter(Boolean).join(" ") });
         return null;
       }
       setErrors({});

@@ -22,7 +22,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   serverExternalPackages: ["mongoose", "mongodb-memory-server"],
   images: {
+    // AVIF is about a third smaller than WebP for these photos, which matters most on mobile data.
     formats: ["image/avif", "image/webp"],
+    // Few widths: each new one makes its first visitor wait while the original is converted.
+    deviceSizes: [640, 828, 1080, 1920],
+    imageSizes: [96, 256, 384],
     // Uploads always get a new URL, so optimised copies can be kept for 31 days.
     // To replace a file in /public/images, give it a new name.
     minimumCacheTTL: 2678400,

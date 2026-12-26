@@ -14,7 +14,7 @@ export function VariantSelector() {
   const { product, variant, setVariantKey, settings, maxQuantity, quantity, subtotal, t } = useStorefront();
   const money = (n: number) => bnMoney(n, settings.currency);
 
-  const cols = product.variants.length >= 5 ? "lg:grid-cols-5" : product.variants.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3";
+  const cols = product.variants.length === 6 ? "lg:grid-cols-6" : product.variants.length >= 5 ? "lg:grid-cols-5" : product.variants.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3";
 
   return (
     <section id="editions" aria-labelledby="editions-title" className="bg-ivory">

@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Icon } from "@/components/ui/Icon";
 import { RichText } from "@/components/ui/RichText";
 import { bn } from "@/lib/format";
+import { labelledSpecs } from "@/lib/spec-labels";
 import type { TextFn } from "@/lib/site-text";
 import type { IconName, ProductSpecs, PublicProduct } from "@/lib/types";
 
@@ -60,7 +61,7 @@ function features(s: ProductSpecs, t: TextFn): Feature[] {
   return (list.filter(Boolean) as Feature[]).filter((f) => f.title);
 }
 
-/** First paragraph of the description, plus an optional "where it fits" list. */
+/** The description's paragraphs, with an optional "where it fits" list taken out. */
 function intro(description: string) {
   const paragraphs = description.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const perfect = paragraphs.find((p) => /^(perfect for|যেখানে মানানসই)/i.test(p));
@@ -69,14 +70,15 @@ function intro(description: string) {
     .slice(1)
     .map((l) => l.replace(/^[•\-\s]+/, "").trim())
     .filter(Boolean);
-  return { lead: paragraphs[0], uses: uses ?? [] };
+  return { text: paragraphs.filter((p) => p !== perfect).join("\n\n"), uses: uses ?? [] };
 }
 
-/** Key features (the full specification list is kept in structured data for search). */
+/** Key features, the description and the full specification list. */
 export function Specifications({ product, t }: { product: PublicProduct; t: TextFn }) {
   const items = features(product.specs, t);
-  const { lead, uses } = intro(product.description || "");
-  if (!items.length && !lead) return null;
+  const specs = t("specsTitle") ? labelledSpecs(product.specs) : [];
+  const { text, uses } = intro(product.description || "");
+  if (!items.length && !text && !specs.length) return null;
   const detailImage = product.images[2] ?? product.images[1] ?? product.images[0];
 
   return (
@@ -92,9 +94,9 @@ export function Specifications({ product, t }: { product: PublicProduct; t: Text
             <h2 id="details-title" className="h-section mt-4 text-white" data-reveal>
               <RichText text={t("detailsTitle")} />
             </h2>
-            {lead ? (
-              <p className="mt-6 max-w-md leading-relaxed text-white/70" data-reveal>
-                {lead}
+            {text ? (
+              <p className="mt-6 max-w-md whitespace-pre-line leading-relaxed text-white/70" data-reveal>
+                {text}
               </p>
             ) : null}
             {uses.length ? (
@@ -149,6 +151,20 @@ export function Specifications({ product, t }: { product: PublicProduct; t: Text
             </ul>
           ) : null}
         </div>
+
+        {specs.length ? (
+          <div className="mt-12 lg:mt-16">
+            <h3 className="text-xl font-bold text-white">{t("specsTitle")}</h3>
+            <dl className="mt-5 grid gap-x-12 border-t border-white/10 sm:grid-cols-2">
+              {specs.map((s) => (
+                <div key={s.key} className="flex justify-between gap-6 border-b border-white/10 py-3 text-[0.95rem]">
+                  <dt className="shrink-0 text-white/65">{s.label}</dt>
+                  <dd className="text-right font-semibold text-white">{s.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ) : null}
       </div>
     </section>
   );

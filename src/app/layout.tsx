@@ -3,20 +3,23 @@ import { Cormorant_Garamond, Hind_Siliguri, Manrope } from "next/font/google";
 import { siteUrl } from "@/lib/env";
 import "./globals.css";
 
+// Fonts are not preloaded: on mobile data they would delay the main product photo.
+// Text shows at once in the phone's own font and swaps when these arrive.
 const body = Manrope({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
+  preload: false,
 });
 
 // Bengali copy: Hind Siliguri is the familiar, highly legible Bangla face for BD readers.
 const bengali = Hind_Siliguri({
   variable: "--font-bengali",
-  // Latin characters come from Manrope, so only the Bengali files are preloaded.
   subsets: ["bengali"],
   weight: ["400", "600", "700"],
   display: "swap",
+  preload: false,
 });
 
 // Refined serif, used only for the wordmark and a few Latin display accents.

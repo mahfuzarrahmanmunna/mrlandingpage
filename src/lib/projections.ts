@@ -63,7 +63,8 @@ function specs(raw: unknown): ProductSpecs {
 }
 
 export function toPublicProduct(doc: Lean<ProductDoc>): PublicProduct {
-  const variants = (doc.variants ?? [])
+  const productImages = images(doc.images);
+  let variants = (doc.variants ?? [])
     .filter((v) => v.active !== false)
     .map((v) => ({
       key: v.key,
@@ -76,6 +77,11 @@ export function toPublicProduct(doc: Lean<ProductDoc>): PublicProduct {
       images: images(v.images),
       available: (v.stock ?? 0) > 0,
     }));
+  // With a single variant there is no colour to tell apart, so the product photos lead.
+  if (variants.length === 1) {
+    const own = variants[0]!.images.filter((v) => !productImages.some((p) => p.url === v.url));
+    variants = [{ ...variants[0]!, images: [...productImages, ...own] }];
+  }
 
   return {
     id: String(doc._id),
@@ -86,7 +92,7 @@ export function toPublicProduct(doc: Lean<ProductDoc>): PublicProduct {
     price: doc.price,
     ...(doc.compareAtPrice && doc.compareAtPrice > doc.price ? { compareAtPrice: doc.compareAtPrice } : {}),
     sku: doc.sku,
-    images: images(doc.images),
+    images: productImages,
     ...(doc.videoUrl ? { videoUrl: doc.videoUrl } : {}),
     ...(doc.modelUrl ? { modelUrl: doc.modelUrl } : {}),
     specs: specs(doc.specs),
